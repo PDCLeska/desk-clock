@@ -19,7 +19,14 @@ Nothing designed or bought yet. Code: https://github.com/PDCLeska/desk-clock
   bottom plate, `nightstand/shell/shell.py` HEAD_POCKET_*), **Preciva M3 socket heads (5.5 x 3) x 10 or 12** up into
   **M3 heat-set inserts** in the plastic base. All from the Preciva kit he has.
 
-## 4. Parts to buy
+## 4. Lesson from the wave machine: the screen's back (2026-11-14)
+The wave machine's hood holds the glass on a ledge (inner edge r 48). In CAD, Waveshare's 3D model of the screen
+(`wave-machine/cad/parts/waveshare_3.4_dsi_c.stp`) has everything behind the glass inside r 45 (posts r 44.6), so
+3 mm clear; **on the real screen the board touched the ledge**. The real screen differs from Waveshare's model (or
+sits off-centre). Before drawing any seat for the glass here: **measure the real screen's back** (board size, how far
+each edge is from the glass edge, posts, connectors) and design from those numbers, not from the STEP.
+
+## 5. Parts to buy
 - Raspberry Pi 3A+ (a second one: the wave machine keeps its own).
 - Waveshare 3.4inch DSI LCD (C), round 800 x 800 (the one on the wave machine) + its DSI ribbon.
 - 10 mm brass (at least 60 x 40); maple or cherry and walnut blanks. Screws + inserts: the Preciva M3 kit (in hand).
