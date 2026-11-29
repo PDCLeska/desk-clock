@@ -12,7 +12,7 @@ the specs and tests; Claude writes, runs and verifies everything. Keep replies s
   option was a Zero 2 W + the HDMI version of the screen, ~22 deep: the Zero has no DSI port.)
 - Face: maple or cherry, with an inner ring of walnut round the window (inlay). Waves (and the swirls) engraved with
   the 90 deg V-bit (2D Contour on line: Studio's 2D Chamfer writes no feed, Studio has no V-carve).
-- Topography pattern (depth lines, as on the backgammon coaster) added in the top view. (Where exactly: to confirm.)
+- Topography pattern (depth lines, as on the backgammon coaster) engraved on the maple face, with the waves.
 - Body: black, printed, behind the face.
 - Foot: brass, seen only from the back: 2 bolts into a groove in the plastic base, so only the outside shows.
 
