@@ -11,7 +11,6 @@ Project started from Amir's two concept renders (front view and the face alone).
 5. Calendar lines on the screen ("18:00 Kids..."): which calendar.
 
 ## 3. Parts to buy
-- Raspberry Pi Zero 2 W.
-- Waveshare 3.4inch HDMI Round Touch Display, 800 x 800 (not the "DSI LCD (C)"): check the listing's interface.
-- A short, flat mini-HDMI to HDMI cable (FPC type) to keep the body thin.
+- Raspberry Pi 3A+ (a second one: the wave machine keeps its own).
+- Waveshare 3.4inch DSI LCD (C), round 800 x 800 (the one on the wave machine) + its DSI ribbon.
 - Brass plate for the foot; maple or cherry and walnut blanks.

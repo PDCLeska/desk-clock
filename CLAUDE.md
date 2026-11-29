@@ -8,8 +8,8 @@ the specs and tests; Claude writes, runs and verifies everything. Keep replies s
 
 ## Decisions (Amir, 2026-11-18, from his two concept renders)
 - Shape: a round face with one square (slightly rounded) corner at the bottom right; it stands on its flat bottom.
-- Thin: Pi Zero 2 W + Waveshare 3.4" **HDMI** round touch display (800 x 800; the DSI one needs a DSI port the Zero
-  doesn't have). Touch over USB, screen powered by USB-C.
+- Board (Amir, 2026-11-18): **Pi 3A+ + the round DSI screen**, as on the wave machine (proven); body ~30 deep. (The thinner
+  option was a Zero 2 W + the HDMI version of the screen, ~22 deep: the Zero has no DSI port.)
 - Face: maple or cherry, with an inner ring of walnut round the window (inlay). Waves (and the swirls) engraved with
   the 90 deg V-bit (2D Contour on line: Studio's 2D Chamfer writes no feed, Studio has no V-carve).
 - Topography pattern (depth lines, as on the backgammon coaster) added in the top view. (Where exactly: to confirm.)
