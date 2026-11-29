@@ -20,7 +20,8 @@ the specs and tests; Claude writes, runs and verifies everything. Keep replies s
 - Size: made like the wave machine's walnut ring (Carvera, 2 setups, pin flip); must fit his 5.5 in board
   (139.7 wide): the face is at most ~134 across.
 - Topography: engraved on the maple face (with the waves).
-- Brass foot: 1 mm brass sheet, only to stop it tipping: as small as that allows.
+- Brass foot (2026-11-28): a **10 mm brass block** for weight, milled on the Carvera; Preciva M3 socket heads from
+  below into heat-set inserts, no threads in the brass (Amir: keep it simple). Details: docs section 3.
 - Walnut inner ring: about 3 mm wide (the 3.175 bit can't cut a 3.0 groove: see docs).
 - Calendar: not now. Later, like the nightstand (`C:\Users\leska\nightstand`): Spotify, Google, maybe lights.
   Note: the nightstand runs on a Pi 4 (2 GB); a Zero 2 W / 3A+ has 512 MB.
