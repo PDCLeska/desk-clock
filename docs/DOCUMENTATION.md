@@ -26,6 +26,12 @@ The wave machine's hood holds the glass on a ledge (inner edge r 48). In CAD, Wa
 sits off-centre). Before drawing any seat for the glass here: **measure the real screen's back** (board size, how far
 each edge is from the glass edge, posts, connectors) and design from those numbers, not from the STEP.
 
+**Measured (2026-11-29, Amir's flatbed scan, scale checked on the Ø115 back plate):** board ~89 x 63, centred on the
+glass within 1 mm; Amir: ~8 mm from a board corner to the glass edge, so the corners are at r ~50. Cause found: the STEP
+*does* have the board (85.6 x 65, corners r 50); the wave machine's CAD had dropped it as if it were a Pi. The hood's
+ledge now starts at r 53. Here: anything that touches the screen's back stays outside r 53, except at the board itself.
+Still to measure: the board's height off the black plate, and the 4 holes in the black plate (at 45 deg, r ~52).
+
 ## 5. Parts to buy
 - Raspberry Pi 3A+ (a second one: the wave machine keeps its own).
 - Waveshare 3.4inch DSI LCD (C), round 800 x 800 (the one on the wave machine) + its DSI ribbon.
