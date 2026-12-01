@@ -2,3 +2,7 @@ config.json
 __pycache__/
 *.pyc
 export/*.stl
+export/*.step
+review/data/
+cad/topo/*.asc
+cad/topo/tiles/

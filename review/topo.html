@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clock Face Map</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<style>
+  :root { --bg: #f4f5f7; --panel: #fff; --ink: #1d2330; --muted: #6b7384; --line: #e2e5ea; --accent: #2f6fb5; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #14171c; --panel: #1c2027; --ink: #e6e9ef; --muted: #8d95a5; --line: #2b313b; --accent: #5b9be0; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 13px/1.4 system-ui, "Segoe UI", sans-serif; }
+  #app { display: grid; grid-template-columns: 300px 1fr; height: 100vh; }
+  aside { background: var(--panel); border-right: 1px solid var(--line); padding: 14px; overflow-y: auto; }
+  h1 { font-size: 16px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin-bottom: 12px; }
+  label { display: block; margin: 10px 0 2px; color: var(--muted); }
+  input[type=range] { width: 100%; }
+  .val { float: right; color: var(--ink); }
+  button { font: inherit; padding: 5px 9px; margin: 2px 2px 2px 0; border: 1px solid var(--line); border-radius: 6px;
+           background: var(--panel); color: var(--ink); cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  #presets button { display: block; width: 100%; text-align: left; }
+  #view { position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: grab; }
+  #view.drag { cursor: grabbing; }
+  svg { width: min(92vh, 92%); height: auto; }
+  #status { position: absolute; top: 10px; left: 12px; color: var(--muted); }
+  #msg { margin-top: 8px; color: var(--muted); word-break: break-all; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; }
+  code { font-size: 12px; }
+  @media (max-width: 700px) { #app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } aside { max-height: 45vh; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside>
+    <h1>Clock face map</h1>
+    <div class="sub">Drag the map, scroll to zoom. The lines show only in the maple band, as they will be engraved.</div>
+    <div id="where"></div>
+    <label>Rotation <span class="val" id="rotV"></span></label>
+    <input type="range" id="rot" min="-180" max="180" step="1" value="0">
+    <label>Lines in the band <span class="val" id="nV"></span></label>
+    <input type="range" id="n" min="10" max="50" step="1" value="26">
+    <label>Smoothing (mm on the face) <span class="val" id="smV"></span></label>
+    <input type="range" id="sm" min="0.5" max="4" step="0.1" value="1.8">
+    <label>Spacing <span class="val" id="spV"></span></label>
+    <div class="row"><button id="even">Even (equal share)</button><button id="metres">Every N metres</button></div>
+    <label><input type="checkbox" id="cut" checked> Show the cut (lines at least 1 mm apart, as engraved)</label>
+    <label><input type="checkbox" id="showDropped"> Show the dropped lines in red</label>
+    <label><input type="checkbox" id="showAll" checked> Show the map outside the wood (gray)</label>
+    <label><input type="checkbox" id="shade" checked> Light shading (land / sea)</label>
+    <div style="margin-top:12px" class="row">
+      <button class="primary" id="use">Use this</button>
+      <button id="reset" title="Back to the last saved pick">Reset to pick</button>
+      <button id="zin">Zoom +</button><button id="zout">Zoom −</button>
+    </div>
+    <div id="msg"></div>
+    <label style="margin-top:14px">Places</label>
+    <div id="presets"></div>
+  </aside>
+  <div id="view">
+    <div id="status"></div>
+    <svg id="svg" viewBox="-105 -105 210 210" xmlns="http://www.w3.org/2000/svg"></svg>
+  </div>
+</div>
+<script>
+// face geometry (cad/clock.py): R 67, square corner R8 bottom right, window r 46.5, chamfers 2.0 / 1.5, margin 1.5
+const R = 67, CR = 8, WIN = 46.5, CH_OUT = 2.0, CH_IN = 1.5, EDGE = 1.5, MIN_GAP = 1.0;   // MIN_GAP: the engraving bit (cad/topo.py)
+const GR = 105, G = 500;              // the grid: a square ±GR mm (the face and the map round it), 0.42 mm cells
+const $ = id => document.getElementById(id);
+const S = { lat: 45.775, lon: 2.965, km: 5, rot: 0, n: 26, sm: 1.8, even: true, step: 20 };
+const PRESETS = [
+  ["Chaîne des Puys (volcano cones)", 45.775, 2.965, 5],
+  ["Auckland (cones by the sea)", -36.88, 174.78, 7],
+  ["Mauna Kea flank cones", 19.80, -155.47, 7],
+  ["Aeolian Islands", 38.55, 14.95, 14],
+  ["Santorini", 36.40, 25.40, 9],
+  ["Galápagos (Santa Cruz)", -0.62, -90.40, 14],
+  ["Saronic Gulf (Aegina)", 37.70, 23.43, 14],
+  ["Herzliya", 32.17, 34.78, 9],
+  ["Nazaré canyon", 39.605, -9.17, 12],
+  ["North Shore, Oahu", 21.62, -158.12, 12],
+];
+
+// ------------------------------------------------------------ outline paths (mm, y up -> svg y down)
+function outlinePath(off) {
+  const r = R - off, c = Math.max(CR - off, 0.3);
+  // start at the right (r, 0), go up and round the left (ccw in y-up) to the bottom (0, -r), along to the corner
+  return `M ${r} 0 A ${r} ${r} 0 1 0 0 ${r} L ${r - c} ${r} A ${c} ${c} 0 0 0 ${r} ${r - c} Z`;   // svg y = -y
+}
+function inside(x, y, off) {     // y up
+  const r = R - off, c = Math.max(CR - off, 0.3);
+  if (Math.hypot(x, y) <= r) return true;
+  if (x >= 0 && y <= 0 && x <= r && y >= -r) {
+    if (x > r - c && y < -r + c && Math.hypot(x - (r - c), y + r - c) > c) return false;
+    return true;
+  }
+  return false;
+}
+
+// ------------------------------------------------------------ terrain tiles (AWS Terrarium: land + sea floor)
+const tiles = new Map();
+function tileURL(z, x, y) { return `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`; }
+function getTile(z, x, y) {
+  const k = `${z}/${x}/${y}`;
+  if (tiles.has(k)) return tiles.get(k);
+  const p = new Promise((res) => {
+    const img = new Image(); img.crossOrigin = "anonymous";
+    img.onload = () => {
+      const cv = document.createElement("canvas"); cv.width = cv.height = 256;
+      const cx = cv.getContext("2d"); cx.drawImage(img, 0, 0);
+      const d = cx.getImageData(0, 0, 256, 256).data, e = new Float32Array(256 * 256);
+      for (let i = 0; i < e.length; i++) e[i] = d[4 * i] * 256 + d[4 * i + 1] + d[4 * i + 2] / 256 - 32768;
+      res(e);
+    };
+    img.onerror = () => res(null);
+    img.src = tileURL(z, x, y);
+  });
+  tiles.set(k, p); return p;
+}
+const lon2x = (lon, z) => (lon + 180) / 360 * 2 ** z * 256;
+const lat2y = (lat, z) => { const s = Math.sin(lat * Math.PI / 180); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 2 ** z * 256; };
+
+let busy = 0, again = false;
+async function build() {
+  if (busy) { again = true; return; }
+  busy = 1; $("status").textContent = "loading…";
+  const { lat, lon, km, rot } = S;
+  const mpp = 2 * GR / R * km * 1000 / G;                            // metres per grid cell
+  let z = Math.round(Math.log2(156543.03 * Math.cos(lat * Math.PI / 180) / mpp));
+  z = Math.max(4, Math.min(14, z));
+  const kmPerDegLat = 111.32, kmPerDegLon = 111.32 * Math.cos(lat * Math.PI / 180);
+  const cr = Math.cos(rot * Math.PI / 180), sr = Math.sin(rot * Math.PI / 180);
+  // grid points (face mm) -> lon/lat -> tile pixel
+  const px = new Float64Array(G * G), py = new Float64Array(G * G);
+  let x0 = 1e18, x1 = -1e18, y0 = 1e18, y1 = -1e18;
+  for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) {
+    const fx = -GR + (i + 0.5) * 2 * GR / G, fy = GR - (j + 0.5) * 2 * GR / G;  // y up
+    const ux = fx * cr - fy * sr, uy = fx * sr + fy * cr;                       // the map turned by -rot under the face
+    const la = lat + uy * km / R / kmPerDegLat, lo = lon + ux * km / R / kmPerDegLon;
+    const X = lon2x(lo, z), Y = lat2y(la, z), k = j * G + i;
+    px[k] = X; py[k] = Y;
+    x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y);
+  }
+  const tx0 = Math.floor(x0 / 256), tx1 = Math.floor(x1 / 256), ty0 = Math.floor(y0 / 256), ty1 = Math.floor(y1 / 256);
+  const need = [];
+  for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) need.push([tx, ty, getTile(z, tx, ty)]);
+  const got = await Promise.all(need.map(n => n[2]));
+  const T = new Map(need.map((n, i) => [`${n[0]},${n[1]}`, got[i]]));
+  const sample = (X, Y) => {
+    const tx = Math.floor(X / 256), ty = Math.floor(Y / 256), t = T.get(`${tx},${ty}`);
+    if (!t) return 0;
+    const u = Math.min(255, Math.max(0, Math.floor(X - tx * 256))), v = Math.min(255, Math.max(0, Math.floor(Y - ty * 256)));
+    return t[v * 256 + u];
+  };
+  let grid = new Float64Array(G * G);
+  for (let k = 0; k < G * G; k++) grid[k] = sample(px[k], py[k]);
+  grid = blur(grid, S.sm / (2 * GR / G));
+  draw(grid);
+  $("status").textContent = `zoom ${z}, ${(mpp).toFixed(0)} m per cell`;
+  busy = 0; if (again) { again = false; build(); }
+}
+
+function blur(a, sigma) {
+  if (sigma < 0.3) return a;
+  const r = Math.ceil(3 * sigma), w = []; let s = 0;
+  for (let i = -r; i <= r; i++) { const v = Math.exp(-i * i / (2 * sigma * sigma)); w.push(v); s += v; }
+  for (let i = 0; i < w.length; i++) w[i] /= s;
+  const t = new Float64Array(G * G), o = new Float64Array(G * G);
+  for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) {
+    let v = 0; for (let k = -r; k <= r; k++) v += w[k + r] * a[j * G + Math.min(G - 1, Math.max(0, i + k))]; t[j * G + i] = v;
+  }
+  for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) {
+    let v = 0; for (let k = -r; k <= r; k++) v += w[k + r] * t[Math.min(G - 1, Math.max(0, j + k)) * G + i]; o[j * G + i] = v;
+  }
+  return o;
+}
+
+// ------------------------------------------------------------ the cut (as cad/topo.py spaced())
+const plen = p => { let s = 0; for (let i = 1; i < p.length; i++) s += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return s; };
+const inBand = (x, ysvg) => inside(x, -ysvg, CH_OUT + EDGE) && Math.hypot(x, ysvg) >= WIN + CH_IN + EDGE;
+function cutLines(conts, sc) {
+  // 1. contour rings -> polylines inside the band (svg mm coords), closed if a ring lies wholly in the band
+  const lines = [];
+  for (const c of conts) for (const poly of c.coordinates) for (const ring of poly) {
+    const pts = ring.map(([x, y]) => [-GR + x * sc, -GR + y * sc]);
+    const ins = pts.map(([x, y]) => inBand(x, y));
+    if (ins.every(Boolean)) { lines.push({ p: pts, closed: true }); continue; }
+    let k0 = ins.indexOf(false), run = [];                    // start at an outside point so runs don't wrap
+    for (let j = 1; j <= pts.length; j++) {
+      const k = (k0 + j) % pts.length;
+      if (ins[k]) run.push(pts[k]); else { if (run.length > 1) lines.push({ p: run, closed: false }); run = []; }
+    }
+    if (run.length > 1) lines.push({ p: run, closed: false });
+  }
+  // 2. keep a MIN_GAP between lines: closed rings first, then the longest; a line is kept whole, trimmed at its
+  //    ends (>= 60 % left), or dropped
+  const OCC = 0.1, N = Math.ceil(2 * (R + 2) / OCC) + 1, g = Math.round(MIN_GAP / OCC);
+  const occ = new Uint8Array(N * N);
+  const disk = []; for (let dy = -g; dy <= g; dy++) for (let dx = -g; dx <= g; dx++) if (dx * dx + dy * dy <= g * g) disk.push([dx, dy]);
+  const cell = q => [Math.min(N - g - 1, Math.max(g, Math.round((q[0] + R + 2) / OCC))), Math.min(N - g - 1, Math.max(g, Math.round((q[1] + R + 2) / OCC)))];
+  const resample = p => {
+    const out = [p[0]];
+    for (let i = 1; i < p.length; i++) {
+      const [ax, ay] = p[i - 1], [bx, by] = p[i], d = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.ceil(d / 0.25));
+      for (let k = 1; k <= n; k++) out.push([ax + (bx - ax) * k / n, ay + (by - ay) * k / n]);
+    }
+    return out;
+  };
+  lines.forEach(l => l.len = plen(l.p));
+  lines.sort((a, b) => (a.closed === b.closed ? b.len - a.len : a.closed ? -1 : 1));
+  const kept = [], dropped = [];
+  for (const l of lines) {
+    if (l.len < 5) continue;                                  // bits shorter than 5 mm: not drawn (as topo.py)
+    const q = resample(l.p);
+    const free = q.map(pt => { const [i, j] = cell(pt); return !occ[j * N + i]; });
+    const runs = []; let cur = [];
+    q.forEach((pt, k) => { if (free[k]) cur.push(pt); else { if (cur.length > 1) runs.push(cur); cur = []; } });
+    if (cur.length > 1) runs.push(cur);
+    let keep = [];
+    if (free.every(Boolean)) keep = [q];
+    else if (runs.length === 1 && plen(runs[0]) >= 0.6 * l.len) keep = runs;
+    if (!keep.length || plen(keep[0]) < 5) { dropped.push(l.p); continue; }
+    for (const r of keep) {
+      kept.push(r);
+      for (const pt of r) { const [i, j] = cell(pt); for (const [dx, dy] of disk) occ[(j + dy) * N + i + dx] = 1; }
+    }
+  }
+  return { kept, dropped };
+}
+
+// ------------------------------------------------------------ drawing
+function draw(grid) {
+  const band = [];
+  for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) {
+    const fx = -GR + (i + 0.5) * 2 * GR / G, fy = GR - (j + 0.5) * 2 * GR / G;
+    if (inside(fx, fy, CH_OUT + EDGE) && Math.hypot(fx, fy) >= WIN + CH_IN + EDGE) band.push(grid[j * G + i]);
+  }
+  band.sort((a, b) => a - b);
+  let levels = [];
+  if (S.even) {
+    for (let k = 1; k <= S.n; k++) levels.push(band[Math.floor(k / (S.n + 1) * (band.length - 1))]);
+    levels = [...new Set(levels.map(v => Math.round(v * 10) / 10))];
+  } else {
+    const lo = band[0], hi = band[band.length - 1], st = S.step;
+    for (let v = Math.ceil(lo / st) * st; v <= hi; v += st) levels.push(v);
+  }
+  const lo = band[0], hi = band[band.length - 1];
+  S.levels = levels;
+  const conts = d3.contours().size([G, G]).thresholds(levels)(Array.from(grid));
+  const sc = 2 * GR / G;
+  const pathFn = d3.geoPath(d3.geoTransform({ point(x, y) { this.stream.point(-GR + x * sc, -GR + y * sc); } }));
+  const svg = d3.select("#svg"); svg.selectAll("*").remove();
+  const defs = svg.append("defs");
+  defs.append("clipPath").attr("id", "band").append("path").attr("fill-rule", "evenodd")
+      .attr("d", outlinePath(CH_OUT + EDGE) + ` M ${WIN + CH_IN + EDGE} 0 A ${WIN + CH_IN + EDGE} ${WIN + CH_IN + EDGE} 0 1 0 ${-(WIN + CH_IN + EDGE)} 0 A ${WIN + CH_IN + EDGE} ${WIN + CH_IN + EDGE} 0 1 0 ${WIN + CH_IN + EDGE} 0 Z`);
+  defs.append("clipPath").attr("id", "face").append("path").attr("d", outlinePath(0));
+  const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+  const out = $("showAll").checked;
+  if (out) {
+    // the real map outside the wood (round the face and under the window), gray, so you see where you are
+    svg.append("g").selectAll("path").data(conts).join("path").attr("d", d => pathFn(d)).attr("fill", "none")
+      .attr("stroke", dark ? "#7d8592" : "#a3a8ae").attr("stroke-width", 0.35);
+  }
+  // the maple: the outline minus the window (so the window shows the map under it)
+  svg.append("path").attr("fill-rule", "evenodd")
+     .attr("d", outlinePath(0) + ` M ${WIN} 0 A ${WIN} ${WIN} 0 1 0 ${-WIN} 0 A ${WIN} ${WIN} 0 1 0 ${WIN} 0 Z`)
+     .attr("fill", "#e3c9a0").attr("stroke", "#8a6d45").attr("stroke-width", 0.5);
+  if ($("shade").checked) {
+    const g1 = svg.append("g").attr("clip-path", "url(#face)");
+    const sea = conts.filter(c => c.value <= 0).at(-1);
+    if (sea && lo < 0) g1.append("path").attr("d", pathFn({ type: "MultiPolygon", coordinates: d3.contours().size([G, G]).thresholds([0])(Array.from(grid))[0].coordinates }))
+      .attr("fill", "#b8cfd6").attr("opacity", 0.0);
+  }
+  svg.append("path").attr("d", outlinePath(CH_OUT)).attr("fill", "none").attr("stroke", "#c9ab7c").attr("stroke-width", 0.3);
+  if ($("cut").checked) {
+    // the cut version: exactly the rule of cad/topo.py spaced() (lines >= MIN_GAP apart, whole or end-trimmed or dropped)
+    const { kept, dropped } = cutLines(conts, sc);
+    const toD = p => "M" + p.map(q => q[0].toFixed(2) + " " + q[1].toFixed(2)).join("L");
+    if ($("showDropped").checked)
+      svg.append("g").selectAll("path").data(dropped).join("path").attr("d", toD).attr("fill", "none")
+        .attr("stroke", "#d14343").attr("stroke-width", 0.35).attr("opacity", 0.7);
+    svg.append("g").selectAll("path").data(kept).join("path").attr("d", toD).attr("fill", "none")
+      .attr("stroke", "#4a3320").attr("stroke-width", 0.45).attr("stroke-linejoin", "round").attr("stroke-linecap", "round");
+    const L = ls => ls.reduce((s, p) => s + plen(p), 0), lk = L(kept), ld = L(dropped);
+    S.cutInfo = `${kept.length} lines cut · ${Math.round(100 * ld / Math.max(1, lk + ld))}% dropped (closer than ${MIN_GAP} mm)`;
+  } else {
+    const g = svg.append("g").attr("clip-path", "url(#band)");
+    g.selectAll("path").data(conts).join("path").attr("d", d => pathFn(d)).attr("fill", "none")
+      .attr("stroke", d => Math.abs(d.value) < 1e-9 ? "#3a2614" : "#4a3320").attr("stroke-width", d => Math.abs(d.value) < 1e-9 ? 0.9 : 0.55)
+      .attr("stroke-linejoin", "round");
+    S.cutInfo = "all lines (not the cut)";
+  }
+  svg.append("circle").attr("r", WIN + CH_IN).attr("fill", "none").attr("stroke", "#c9ab7c").attr("stroke-width", 0.3);
+  svg.append("circle").attr("r", WIN).attr("fill", out ? "rgba(29,43,58,0.12)" : "#1d2b3a").attr("stroke", "#8a6d45").attr("stroke-width", 0.5);
+  // a 10 mm scale tick
+  svg.append("text").attr("x", -103).attr("y", 103).attr("font-size", 3.6).attr("fill", dark ? "#aab" : "#667")
+     .text(`${S.cutInfo} · ${(lo).toFixed(0)} to ${(hi).toFixed(0)} m · 10 mm = ${(10 * S.km / R).toFixed(2)} km`);
+  showState();
+}
+
+function showState() {
+  $("where").innerHTML = `<b>${S.lat.toFixed(4)}, ${S.lon.toFixed(4)}</b><br>face edge = ${S.km.toFixed(2)} km from the centre`;
+  $("rotV").textContent = S.rot + "°"; $("nV").textContent = S.n; $("smV").textContent = S.sm.toFixed(1);
+  $("spV").textContent = S.even ? "even" : `every ${S.step} m`;
+  $("n").disabled = !S.even;
+}
+
+// ------------------------------------------------------------ interaction
+const view = $("view"), svgEl = $("svg");
+let drag = null;
+view.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY, lat: S.lat, lon: S.lon }; view.classList.add("drag"); view.setPointerCapture(e.pointerId); });
+view.addEventListener("pointermove", e => {
+  if (!drag) return;
+  const mmPerPx = 2 * GR / svgEl.getBoundingClientRect().width;
+  const dx = (e.clientX - drag.x) * mmPerPx, dy = -(e.clientY - drag.y) * mmPerPx;      // face mm, y up
+  const cr = Math.cos(S.rot * Math.PI / 180), sr = Math.sin(S.rot * Math.PI / 180);
+  const ux = dx * cr - dy * sr, uy = dx * sr + dy * cr;
+  S.lat = drag.lat - uy * S.km / R / 111.32;
+  S.lon = drag.lon - ux * S.km / R / (111.32 * Math.cos(S.lat * Math.PI / 180));
+  build();
+});
+view.addEventListener("pointerup", () => { drag = null; view.classList.remove("drag"); });
+view.addEventListener("wheel", e => { e.preventDefault(); S.km = Math.min(60, Math.max(0.5, S.km * Math.exp(e.deltaY * 0.0012))); build(); }, { passive: false });
+$("zin").onclick = () => { S.km /= 1.25; build(); };
+$("zout").onclick = () => { S.km *= 1.25; build(); };
+$("rot").oninput = e => { S.rot = +e.target.value; build(); };
+$("n").oninput = e => { S.n = +e.target.value; build(); };
+$("sm").oninput = e => { S.sm = +e.target.value; build(); };
+$("even").onclick = () => { S.even = true; build(); };
+$("metres").onclick = () => {
+  const v = prompt("A line every how many metres?", S.step); if (v && +v > 0) { S.step = +v; S.even = false; build(); }
+};
+$("showAll").onchange = build; $("shade").onchange = build; $("cut").onchange = build; $("showDropped").onchange = build;
+$("reset").onclick = async () => {
+  try {
+    const p = await (await fetch("/cad/topo/pick.json?t=" + Date.now())).json();
+    Object.assign(S, { lat: p.lat, lon: p.lon, km: p.km, rot: p.rot || 0, n: p.n || S.n, sm: p.smooth_mm || S.sm,
+                       even: p.even !== false, step: p.step_m || S.step });
+    $("rot").value = S.rot; $("n").value = S.n; $("sm").value = S.sm;
+    $("msg").textContent = "Back to the pick saved " + (p.saved || "").replace("T", " ").slice(0, 16) + " (UTC).";
+    build();
+  } catch (e) { $("msg").textContent = "No saved pick yet."; }
+};
+$("use").onclick = async () => {
+  const pick = { lat: +S.lat.toFixed(5), lon: +S.lon.toFixed(5), km: +S.km.toFixed(3), rot: S.rot, n: S.n, smooth_mm: S.sm,
+                 even: S.even, step_m: S.step, levels: S.levels, saved: new Date().toISOString() };
+  try {
+    const r = await fetch("/topo-pick", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(pick) });
+    $("msg").textContent = r.ok ? "Saved to cad/topo/pick.json. Tell Claude: “use the pick”." : "Could not save (server).";
+  } catch (e) { $("msg").textContent = "Could not save: " + e; }
+};
+function presets(list) {
+  const box = $("presets"); box.innerHTML = "";
+  for (const [name, la, lo, km, rot] of list) {
+    const b = document.createElement("button"); b.textContent = name;
+    b.onclick = () => { Object.assign(S, { lat: la, lon: lo, km, rot: rot || 0 }); $("rot").value = S.rot; build(); };
+    box.appendChild(b);
+  }
+}
+(async () => {
+  let list = PRESETS;
+  try {                                                    // the search's best spots, if it has run
+    const r = await fetch("/cad/topo/search.json?t=" + Date.now());
+    if (r.ok) { const best = await r.json(); list = best.slice(0, 8).map((b, i) => [`Search #${i + 1}: ${b[1]} (${b[4]} km)`, b[2], b[3], b[4]]).concat(PRESETS); }
+  } catch (e) {}
+  try {                                                    // open at the last saved pick
+    const r = await fetch("/cad/topo/pick.json?t=" + Date.now());
+    if (r.ok) {
+      const p = await r.json();
+      Object.assign(S, { lat: p.lat, lon: p.lon, km: p.km, rot: p.rot || 0, n: p.n || S.n, sm: p.smooth_mm || S.sm,
+                         even: p.even !== false, step: p.step_m || S.step });
+      $("rot").value = S.rot; $("n").value = S.n; $("sm").value = S.sm;
+      list = [["Your saved pick", p.lat, p.lon, p.km, p.rot || 0]].concat(list);
+    }
+  } catch (e) {}
+  presets(list);
+  build();
+})();
+</script>
+</body>
+</html>

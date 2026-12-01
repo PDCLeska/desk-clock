@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Desk Clock Review</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --panel: #ffffff; --ink: #1d2330; --muted: #6b7384; --line: #e2e5ea;
+    --accent: #2f6fb5; --ok: #2f9e5b; --warn: #c9821b; --bad: #d14343; --view: #eef1f5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #14171c; --panel: #1c2027; --ink: #e6e9ef; --muted: #8d95a5; --line: #2b313b;
+            --accent: #5b9be0; --view: #191d23; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #app { display: grid; grid-template-columns: 290px 1fr; height: 100vh; }
+  aside { background: var(--panel); border-right: 1px solid var(--line); overflow-y: auto; padding: 14px 14px 24px; }
+  h1 { font-size: 15px; margin: 0 0 2px; }
+  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 18px 0 8px; }
+  .sub { color: var(--muted); font-size: 12px; }
+  main { position: relative; background: var(--view); }
+  canvas { display: block; }
+  button { font: inherit; background: var(--bg); color: var(--ink); border: 1px solid var(--line);
+    border-radius: 6px; padding: 4px 9px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  label.chk { display: flex; align-items: center; gap: 7px; padding: 3px 0; cursor: pointer; }
+  .sw { width: 11px; height: 11px; border-radius: 3px; flex: none; }
+  .size { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 11px; }
+  .hit { color: var(--bad); font-weight: 600; }
+  #hud { position: absolute; left: 14px; top: 12px; background: color-mix(in srgb, var(--panel) 88%, transparent);
+    border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-variant-numeric: tabular-nums; }
+  #hud b { font-size: 18px; }
+  #status { position: absolute; right: 14px; top: 12px; max-width: 46%; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+  #status .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+  #err { white-space: pre-wrap; font: 11px/1.35 ui-monospace, Consolas, monospace; color: var(--bad);
+    max-height: 40vh; overflow: auto; margin-top: 6px; display: none; }
+  #coll div { padding: 2px 0; cursor: pointer; }
+  #coll div:hover { text-decoration: underline; }
+  .kv { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; font-variant-numeric: tabular-nums; }
+  .kv span:nth-child(odd) { color: var(--muted); }
+  kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 11px; }
+  @media (max-width: 760px) { #app { grid-template-columns: 1fr; grid-template-rows: 55vh 1fr; }
+    aside { order: 2; border-right: 0; border-top: 1px solid var(--line); } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="app">
+  <aside>
+    <h1 id="title">Surprise Box Review</h1>
+    <div class="sub" id="subtitle">Rebuilds automatically when <code>shell/shell.py</code> is saved.</div>
+
+    <h2>Motion</h2>
+    <input id="k" type="range" min="0" max="1080" step="5" value="0">
+    <div class="row" style="margin-top:6px">
+      <button id="play" class="primary">▶ Play</button>
+      <button data-k="0">Closed</button><button data-k="540">Half</button><button data-k="1080">Open</button>
+    </div>
+    <div class="row" style="margin-top:8px"><span class="sub">Speed</span>
+      <input id="speed" type="range" min="0.2" max="3" step="0.1" value="1" style="flex:1"></div>
+
+    <h2>View</h2>
+    <div class="row">
+      <button data-view="iso">Iso</button><button data-view="front">Front</button>
+      <button data-view="key">Key side</button><button data-view="top">Top</button><button data-view="back">Back</button>
+    </div>
+    <label class="chk" style="margin-top:8px"><input id="ghost" type="checkbox"> <span id="ghostLbl">See-through body &amp; lid</span></label>
+    <label class="chk"><input id="edges" type="checkbox" checked> Edge lines</label>
+    <label class="chk"><input id="clip" type="checkbox"> Section cut</label>
+    <div class="row"><select id="clipAxis"><option value="x">X (from key side)</option><option value="y">Y (from front)</option><option value="z">Z (from top)</option></select>
+      <button id="clipFlip">Flip</button></div>
+    <input id="clipPos" type="range" min="-30" max="30" step="0.1" value="-20">
+    <div class="row"><span class="sub">Explode</span><input id="explode" type="range" min="0" max="3" step="0.05" value="0" style="flex:1"></div>
+
+    <h2>Parts</h2>
+    <div class="row" style="margin-bottom:4px"><button id="allOn">All</button><button id="mechOnly">Mechanism only</button></div>
+    <div id="parts"></div>
+
+    <h2>Collision sweep</h2>
+    <div id="collState" class="sub">–</div>
+    <div id="coll"></div>
+
+    <h2>Key numbers</h2>
+    <div id="params" class="kv"></div>
+
+    <h2>Shortcuts</h2>
+    <div class="sub"><kbd>Space</kbd> play/pause · <kbd>←</kbd><kbd>→</kbd> step · <kbd>R</kbd> rebuild</div>
+  </aside>
+  <main id="view">
+    <div id="hud"><div id="hTurnsRow">Key turns <b id="hTurns">0.00</b></div>
+      <div id="hLidRow">Lift <b id="hLift">0.0</b> mm · Lid <b id="hLid">0</b>°</div></div>
+    <div id="status"><span class="dot" id="sdot"></span><span id="stext">connecting…</span>
+      <button id="rebuild" style="margin-left:8px">Rebuild</button><div id="err"></div></div>
+  </main>
+</div>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { STLLoader } from "three/addons/loaders/STLLoader.js";
+
+const $ = (id) => document.getElementById(id);
+const view = $("view");
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.localClippingEnabled = true;
+view.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const dark = matchMedia("(prefers-color-scheme: dark)");
+const setBg = () => { scene.background = new THREE.Color(dark.matches ? 0x191d23 : 0xeef1f5); };
+setBg(); dark.addEventListener("change", setBg);
+const camera = new THREE.PerspectiveCamera(35, 1, 1, 2000);
+camera.up.set(0, 0, 1);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0, 25);
+controls.enableDamping = true;
+controls.zoomSpeed = 1.0;              // three r169 zooms by how far the wheel / touchpad moved
+controls.zoomToCursor = true;          // zoom toward the mouse, not the middle
+controls.minDistance = 30; controls.maxDistance = 900;
+renderer.domElement.addEventListener("dblclick", () => setView("iso"));   // lost? double-click = start view
+scene.add(new THREE.HemisphereLight(0xffffff, 0x445066, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(-80, 120, 160); scene.add(sun);
+const fill = new THREE.DirectionalLight(0xffffff, 0.5); fill.position.set(100, -80, 40); scene.add(fill);
+const grid = new THREE.GridHelper(200, 20, 0x8894a8, 0xc5ccd6); grid.rotation.x = Math.PI / 2;
+grid.material.transparent = true; grid.material.opacity = 0.35; scene.add(grid);
+
+const clipPlane = new THREE.Plane(new THREE.Vector3(1, 0, 0), 20);
+let model = null, collisions = null, version = null, meshes = {}, playing = false, dir = 1;
+const MECH = ["gearbox", "bushing", "crank", "knob_pinion", "shaft", "key", "intermediate", "axle", "link", "lidpin", "spin", "tray"];
+const hidden = new Set(), seen = new Set();
+const HH = true;                  // one static model with an "opening" slider (the nightstand shell)
+const DATA = "data";
+if (HH) {
+  document.title = "Desk Clock Review";
+  $("title").textContent = "Desk Clock";
+  $("subtitle").innerHTML = "Rebuilds automatically when <code>cad/clock.py</code> is saved.";
+  $("ghostLbl").textContent = "See-through shells";
+  $("mechOnly").textContent = "Kit only";
+  $("hTurnsRow").style.display = "none";
+  $("hLidRow").innerHTML = 'Opened <b id="hLift">0.0</b> mm<b id="hLid" hidden></b>';
+  document.querySelector('[data-k="540"]').textContent = "Opening";
+  document.querySelector('[data-view="key"]').textContent = "Side";
+  $("clipAxis").options[0].text = "X (from the left)";
+  $("clipPos").min = -80; $("clipPos").max = 80; $("clipPos").value = 0; $("clipAxis").value = "x";
+}
+
+function resize() {
+  const r = view.getBoundingClientRect();
+  renderer.setSize(r.width, r.height); camera.aspect = r.width / r.height; camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(view);
+
+function setView(v) {
+  const d = 330 / Math.min(1, camera.aspect), t = new THREE.Vector3(0, 35, 62);     // the clock: 134 wide, ~130 tall, leaning back
+  const p = { iso: [-0.9, 1.1, 0.8], front: [0, 1, 0.12], key: [-1, 0, 0.12], top: [0, 0.001, 1], back: [0.35, -1, 0.35] }[v];
+  p[1] = -p[1];                // the screen faces -Y
+  camera.position.copy(t).add(new THREE.Vector3(...p).normalize().multiplyScalar(d));
+  controls.target.copy(t); controls.update();
+}
+
+async function loadModel(ver) {
+  const m = await (await fetch(`${DATA}/model.json?v=${ver}`)).json();
+  const loader = new STLLoader();
+  const next = {};
+  await Promise.all(Object.entries(m.parts).map(async ([name, info]) => {
+    const buf = await (await fetch(`${DATA}/${name}.stl?v=${ver}`)).arrayBuffer();
+    const geo = loader.parse(buf); geo.computeVertexNormals();
+    const mat = new THREE.MeshStandardMaterial({ color: info.color, metalness: 0.05, roughness: 0.55,
+      side: THREE.DoubleSide, clippingPlanes: [] });
+    const mesh = new THREE.Mesh(geo, mat); mesh.matrixAutoUpdate = false;
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30),
+      new THREE.LineBasicMaterial({ color: 0x10151d, transparent: true, opacity: 0.45, clippingPlanes: [] }));
+    mesh.add(edges);
+    geo.computeBoundingBox();
+    const c = new THREE.Vector3(); geo.boundingBox.getCenter(c);
+    next[name] = { mesh, edges, info, center: c };
+  }));
+  if (m.screen && next.screen) {          // the screen's picture on the glass (moves with it), as the wave machine
+    const s = m.screen, tex = new THREE.TextureLoader().load("screen_ui.png?v=" + ver);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const face = new THREE.Mesh(new THREE.CircleGeometry(s.r, 128), new THREE.MeshBasicMaterial({ map: tex }));
+    const ex = new THREE.Vector3(...s.ex), ey = new THREE.Vector3(...s.ey), ez = ex.clone().cross(ey);
+    face.matrix.makeBasis(ex, ey, ez).setPosition(...s.c); face.matrixAutoUpdate = false;
+    next.screen.mesh.add(face);
+  }
+  if (m.topo && next.face) {              // the engraved topography on the maple
+    const mat = new THREE.LineBasicMaterial({ color: 0x2a1708 });
+    for (const p of m.topo) next.face.mesh.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(p.map((q) => new THREE.Vector3(...q))), mat));
+  }
+  Object.values(meshes).forEach((o) => { scene.remove(o.mesh); o.mesh.geometry.dispose(); });
+  for (const [name, o] of Object.entries(next)) if (o.info.hidden && !seen.has(name)) hidden.add(name);   // options start off
+  Object.keys(next).forEach((n) => seen.add(n));
+  meshes = next; model = m;
+  Object.values(meshes).forEach((o) => scene.add(o.mesh));
+  buildPartsPanel(); buildParams(); applyToggles(); update();
+}
+
+function buildPartsPanel() {
+  $("parts").innerHTML = "";
+  for (const [name, o] of Object.entries(meshes)) {
+    const s = o.info.size.map((v) => v.toFixed(1)).join("×");
+    const el = document.createElement("label"); el.className = "chk";
+    el.innerHTML = `<input type="checkbox" ${hidden.has(name) ? "" : "checked"}><span class="sw" style="background:${o.info.color}"></span>
+      <span id="lbl_${name}">${o.info.label}</span>${o.info.valid ? "" : ' <span class="hit">invalid solid</span>'}<span class="size">${s}</span>`;
+    el.querySelector("input").onchange = (e) => { e.target.checked ? hidden.delete(name) : hidden.add(name); applyToggles(); };
+    $("parts").appendChild(el);
+  }
+}
+
+function buildParams() {
+  const p = model.params, built = new Date(model.built * 1000).toLocaleTimeString();
+  if (p.kv) { $("params").innerHTML = [...p.kv, ["Built", built], ["Build time", model.build_seconds + " s"]]
+    .map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join(""); return; }
+  $("params").innerHTML = [["Box", p.box_mm.join(" × ") + " mm"], ["Key turns", p.turns], ["Gear ratio", p.ratio + " : 1"],
+    ["Platform lift", p.lift_mm + " mm"], ["Lid opening", p.lid_deg + "°"], ["Built", built],
+    ["Build time", model.build_seconds + " s"]].map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join("");
+}
+
+function applyToggles() {
+  const ghost = $("ghost").checked, clip = $("clip").checked, showEdges = $("edges").checked;
+  const ax = $("clipAxis").value, flip = $("clipFlip").dataset.on === "1" ? -1 : 1, pos = +$("clipPos").value;
+  const n = { x: [1, 0, 0], y: [0, -1, 0], z: [0, 0, -1] }[ax].map((v) => v * flip);
+  clipPlane.normal.set(...n); clipPlane.constant = -pos * (n[0] + n[1] + n[2]);
+  for (const [name, o] of Object.entries(meshes)) {
+    o.mesh.visible = !hidden.has(name);
+    const isHousing = model.housing ? model.housing.includes(name) : name === "body" || name === "lid";
+    o.mesh.material.transparent = ghost && isHousing; o.mesh.material.opacity = ghost && isHousing ? 0.18 : 1;
+    o.mesh.material.depthWrite = !(ghost && isHousing);
+    o.mesh.material.clippingPlanes = clip ? [clipPlane] : [];
+    o.edges.material.clippingPlanes = clip ? [clipPlane] : [];
+    o.edges.visible = showEdges && !(ghost && isHousing);
+    o.mesh.material.needsUpdate = true;
+  }
+}
+
+function currentHits(k) {
+  if (!collisions || !collisions.steps) return [];
+  let best = null;
+  for (const s of Object.keys(collisions.steps).map(Number)) if (best === null || Math.abs(s - k) < Math.abs(best - k)) best = s;
+  return best !== null && Math.abs(best - k) <= 22.5 ? collisions.steps[best] : [];
+}
+
+function update() {
+  if (!model) return;
+  const k = +$("k").value;
+  const st = model.steps[Math.round(k / (model.steps[1].k - model.steps[0].k))];
+  const ex = +$("explode").value;
+  const hits = new Set(currentHits(k).flatMap((h) => [h.a, h.b]));
+  for (const [name, o] of Object.entries(meshes)) {
+    const m = new THREE.Matrix4().set(...st.mats[name]);
+    if (ex > 0) m.premultiply(new THREE.Matrix4().makeTranslation(o.center.x * ex * 1.2, 0, name === "lid" ? ex * 12 : 0));
+    o.mesh.matrix.copy(m); o.mesh.matrixWorldNeedsUpdate = true;
+    o.mesh.material.emissive.set(hits.has(name) ? 0xd14343 : 0x000000);
+    o.mesh.material.emissiveIntensity = hits.has(name) ? 0.8 : 0;
+  }
+  $("hTurns").textContent = (k / 360).toFixed(2);
+  $("hLift").textContent = st.lift.toFixed(1);
+  $("hLid").textContent = st.lid.toFixed(0);
+}
+
+function renderCollisions() {
+  const c = collisions; if (!c) return;
+  const all = Object.entries(c.steps || {}).filter(([, h]) => h.length);
+  const label = { running: `Sweeping… ${Math.round((c.progress || 0) * 100)}%`, done: all.length ? `${all.length} position(s) with overlaps` : HH ? "Clear: shells, buttons and kit do not overlap" : `Clear at every ${c.step_deg}° of key rotation`, skipped: "Skipped" }[c.state] || c.state;
+  $("collState").innerHTML = `<span class="${c.state === "done" && all.length ? "hit" : ""}" style="${c.state === "done" && !all.length ? "color:var(--ok)" : ""}">${label}</span>`;
+  $("coll").innerHTML = all.map(([k, h]) => `<div data-k="${k}">⚠ ${HH ? "closed" : (k / 360).toFixed(2) + " turns"}: ${h.map((x) => `${model?.parts[x.a]?.label || x.a} × ${model?.parts[x.b]?.label || x.b} (${x.volume} mm³)`).join(", ")}</div>`).join("");
+  $("coll").querySelectorAll("div").forEach((d) => (d.onclick = () => { $("k").value = d.dataset.k; update(); }));
+  update();
+}
+
+async function poll() {
+  try {
+    const s = await (await fetch(`${DATA}/status.json?t=` + Date.now())).json();
+    const dot = $("sdot"), txt = $("stext"), err = $("err");
+    if (s.state === "building") { dot.style.background = "var(--warn)"; txt.textContent = "Rebuilding model…"; }
+    else if (s.state === "error") { dot.style.background = "var(--bad)"; txt.textContent = "Build failed; showing the last good model";
+      err.style.display = "block"; err.textContent = s.error; }
+    else { dot.style.background = "var(--ok)"; txt.textContent = `Up to date (${new Date(+s.version).toLocaleTimeString()})`; err.style.display = "none"; }
+    if (s.state === "ok" && s.version !== version) { version = s.version; await loadModel(version); }
+    const c = await (await fetch(`${DATA}/collisions.json?t=` + Date.now())).json();
+    if (c.version === version) { collisions = c; renderCollisions(); }
+  } catch (e) { $("sdot").style.background = "var(--bad)"; $("stext").textContent = "Server not reachable: run review.bat"; }
+  setTimeout(poll, 1500);
+}
+
+let last = performance.now();
+function loop(t) {
+  const dt = (t - last) / 1000; last = t;
+  if (playing && model) {
+    let k = +$("k").value + dir * 360 * 0.6 * +$("speed").value * dt;
+    if (k >= 1080) { k = 1080; dir = -1; } if (k <= 0) { k = 0; dir = 1; }
+    $("k").value = k; update();
+  }
+  controls.update(); renderer.render(scene, camera); requestAnimationFrame(loop);
+}
+
+$("k").oninput = update;
+$("play").onclick = () => { playing = !playing; $("play").textContent = playing ? "❚❚ Pause" : "▶ Play"; };
+document.querySelectorAll("[data-k]").forEach((b) => (b.onclick = () => { $("k").value = b.dataset.k; update(); }));
+document.querySelectorAll("[data-view]").forEach((b) => (b.onclick = () => setView(b.dataset.view)));
+["ghost", "edges", "clip", "clipAxis", "clipPos"].forEach((id) => ($(id).oninput = () => { if (id === "clipPos") $("clip").checked = true; applyToggles(); }));
+$("clipFlip").onclick = (e) => { e.target.dataset.on = e.target.dataset.on === "1" ? "0" : "1"; applyToggles(); };
+$("explode").oninput = update;
+$("allOn").onclick = () => { hidden.clear(); buildPartsPanel(); applyToggles(); };
+// one-piece frame <-> split frame (wood, 2 pieces)
+function splitFrame(on) {
+  [["bezel", !on], ["bezel_a", on], ["bezel_b", on]].forEach(([n, show]) => show ? hidden.delete(n) : hidden.add(n));
+  buildPartsPanel(); applyToggles();
+}
+
+// v1 body <-> v2 (the floor is its own part)
+function v2(on) {
+  [["body", !on], ["body_v2", on], ["bottom_v2", on]].forEach(([n, show]) => show ? hidden.delete(n) : hidden.add(n));
+  buildPartsPanel(); applyToggles();
+}
+
+$("mechOnly").onclick = () => { hidden.clear(); Object.keys(meshes).forEach((n) => !(HH ? n.startsWith("kit") : MECH.includes(n)) && hidden.add(n)); buildPartsPanel(); applyToggles(); };
+$("rebuild").onclick = () => fetch(HH ? "/rebuild" : "/rebuild", { method: "POST" });
+window.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT" && e.target.type !== "range") return;
+  if (e.code === "Space") { e.preventDefault(); $("play").click(); }
+  if (e.code === "ArrowRight" || e.code === "ArrowLeft") { e.preventDefault();
+    $("k").value = +$("k").value + (e.code === "ArrowRight" ? 15 : -15); update(); }
+  if (e.key === "r" || e.key === "R") $("rebuild").click();
+});
+
+resize(); setView("iso"); poll(); requestAnimationFrame(loop);
+</script>
+</body>
+</html>
