@@ -7,7 +7,7 @@ from build123d import *
 sys.path.insert(0, os.path.dirname(__file__))
 import clock as C
 
-COL = dict(display="#0b1320", face="#e3c9a0", foam="#151515", screen="#1d2b3a", pi="#2f7d4a", body="#3c3c3c", cover="#4b4b4b", foot="#c9a13b", screws="#b8b8b8")
+COL = dict(display="#0b1320", face="#e3c9a0", foam="#151515", screen="#1d2b3a", pi="#2f7d4a", body="#3c3c3c", cover="#4b4b4b", foot="#c9a13b", screws="#b8b8b8", jack="#111111")
 UI = os.path.join(os.path.dirname(__file__), "..", "review", "screen_ui.png")
 DOCS = os.path.join(os.path.dirname(__file__), "..", "docs")
 
@@ -117,7 +117,7 @@ if __name__ == "__main__":
         render({k: P[k] for k in ("face", "body", "cover", "foot")}, os.path.join(DOCS, "clock_back.png"), elev=18, azim=55,
                title=f"Back: black body + cover, brass foot")
     if "explode" in which:
-        off = dict(display=-30, face=-60, foam=-45, screen=-30, pi=0, body=25, cover=70, foot=95, screws=45)
+        off = dict(display=-30, face=-60, foam=-45, screen=-30, pi=0, body=25, cover=70, foot=95, screws=45, jack=70)
         E = {k: Pos(0, off[k], -40 if k == "foot" else 0) * P[k] for k in P}  # along world y
         render(E, os.path.join(DOCS, "clock_explode.png"), elev=16, azim=30, shift=(0, off["screen"], 0), title="Exploded (from the back)")
     if "section" in which:

@@ -39,7 +39,8 @@ PIN_INTO = 2.5
 THROUGH = 0.3                       # through cuts go this far into the MDF
 TAB_W, TAB_H = 3.0, 1.0             # Amir's ~3 x 1
 TAB_A = (70.0, 110.0, 250.0, 290.0)  # face angles (deg): 2 at the top, 2 at the bottom = the blank's ends, never its thin sides
-FACE_R = C.R + BACK_D + 1.5         # the facing circle: covers the outline cut (r 74.5)
+FACE_OUT = BACK_D + 1.5             # the facing follows the outline 7.5 outside it (covers the outline cut);
+FACE_R = C.R + FACE_OUT             # its round part r 74.5. Was a circle: it missed the square corner (Amir, 2026-11-30)
 ISLAND_R = C.WIN_R - BACK_D - 0.5  # the middle is never faced (Amir, 2026-11-30): green+orange ring, then orange+island ring to the
                                     # pocket floor (the band under the window cut too), the window 2.8 through: the disc drops out
 WIT = [(-88.0, 45.0), (88.0, -45.0)]          # witness windows (blank frame), opposite corners outside the facing circle
@@ -60,12 +61,12 @@ def fbed(u, v, setup):
     return bed(*blank_xy(u, v), setup)
 
 
-def outline_pts():
+def outline_pts(off=0.0):
     """The clock's outline in the face frame as (u, v, bulge): circle 270 deg CCW from the right, the flat bottom,
-    the rounded square corner, up the right side."""
-    r, c = C.R, C.CR
-    return [(r, 0.0, math.tan(math.radians(270) / 4)), (0.0, -r, 0.0), (r - c, -r, math.tan(math.radians(90) / 4)),
-            (r, -r + c, 0.0)]
+    the rounded square corner, up the right side. off > 0: grown outward by off (the facing's edge)."""
+    r, c, R = C.R, C.CR, C.R + off
+    return [(R, 0.0, math.tan(math.radians(270) / 4)), (0.0, -R, 0.0), (r - c, -R, math.tan(math.radians(90) / 4)),
+            (R, -r + c, 0.0)]
 
 
 def rdp(p, eps):
@@ -160,9 +161,9 @@ def export():
         msp.add_lwpolyline([bed(x + dx * a / 2, y + dy * a / 2, s) for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1))],
                            close=True, dxfattribs={"layer": layer})
 
-    def outline(msp, s, layer):
+    def outline(msp, s, layer, off=0.0):
         sign = 1 if s == 1 else -1          # setup 1 is a turn, setup 2 a mirror: the arcs run the other way
-        pts = [(*fbed(u, v, s), 0, 0, sign * b) for u, v, b in outline_pts()]
+        pts = [(*fbed(u, v, s), 0, 0, sign * b) for u, v, b in outline_pts(off)]
         msp.add_lwpolyline(pts, format="xyseb", close=True, dxfattribs={"layer": layer})
 
     def pins(msp, s):
@@ -190,7 +191,7 @@ def export():
     # ---- setup 2: back up
     doc, msp = new(("blank", "pins", "facing", "witness", "pocket", "island", "window", "outline", "tabs"))
     pins(msp, 2)
-    circle(msp, fbed(0, 0, 2), FACE_R, "facing")
+    outline(msp, 2, "facing", FACE_OUT)
     for x, y in WIT:
         sq(msp, x, y, WIT_BACK, 2, "witness")
     circle(msp, fbed(0, 0, 2), C.POCKET_R, "pocket")
@@ -212,10 +213,10 @@ def preview(out):
     from matplotlib.patches import Rectangle as Re, Circle as Ci, Polygon as Po
     lines = topo_lines()
 
-    def outline_poly(s, r_off=0.0):
-        r, c = C.R - r_off, C.CR
+    def outline_poly(s, off=0.0):
+        r, c, R, k = C.R, C.CR, C.R + off, C.CR + off      # off > 0: grown outward (the facing)
         a = np.linspace(0, 1.5 * np.pi, 200)
-        pts = [(r * np.cos(t), r * np.sin(t)) for t in a] + [(r - c + c * np.cos(t), -r + c + c * np.sin(t))
+        pts = [(R * np.cos(t), R * np.sin(t)) for t in a] + [(r - c + k * np.cos(t), -r + c + k * np.sin(t))
                                                            for t in np.linspace(-np.pi / 2, 0, 20)]
         return [fbed(u, v, s) for u, v in pts]
 
@@ -239,11 +240,11 @@ def preview(out):
             a = WIT_FRONT
             title = f"Setup 1: FRONT up, the full {BT:.1f} blank, Z zero on its top"
         else:
-            ax.add_patch(Ci(fbed(0, 0, 2), FACE_R, fc="#dcc6a0", ec="#777", ls=":", lw=1))
+            ax.add_patch(Po(outline_poly(2, FACE_OUT), closed=True, fc="#dcc6a0", ec="#777", ls=":", lw=1))
             ax.add_patch(Po(outline_poly(2), closed=True, fc="#e5cfa8", ec="#7a5a30", lw=1.2))
             ax.add_patch(Ci(fbed(0, 0, 2), C.POCKET_R, fc="#c9ad7d", ec="#7a5a30"))
             ax.add_patch(Ci(fbed(0, 0, 2), C.WIN_R, fc="#ecdcc0", ec="#123"))
-            ax.text(*fbed(0, 0, 2), f"1 facing r {FACE_R:.1f}: Z {BT:.1f} -> {T}\n2 pocket Ø{2 * C.POCKET_R:.1f} to Z {T - C.POCKET_D:.1f}\n"
+            ax.text(*fbed(0, 0, 2), f"1 facing (outline + {FACE_OUT:.1f}): Z {BT:.1f} -> {T}\n2 pocket Ø{2 * C.POCKET_R:.1f} to Z {T - C.POCKET_D:.1f}\n"
                     f"3 window through\n4 outline through, tabs", ha="center", va="center", fontsize=8)
             for an in TAB_A:
                 x, y = tab_xy(an, 2)

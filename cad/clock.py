@@ -59,7 +59,7 @@ HOLE_R = 58.0                       # front wall: the glass body passes it
 FRONT_T = GLASS_D0 + GLASS_T - T    # 0: the glass's back is flush with the wood's back (the body's flat front plate)
 LEDGE_R, LEDGE_T = 53.0, 3.0        # the body's ledge: the glass's back rests on r 53.. (+ 4 tabs), clear of the board's corners (r ~50)
 LEDGE_D = T + FRONT_T               # the ledge's front face
-CLEAR = 4.3                         # Pi's parts to the cover: depth 44 (Amir, 2026-11-30): the display ribbon folds over its connector
+CLEAR = 7.3                         # Pi's parts to the cover: depth 47 (Amir, 2026-12-01: +3 for the power cable's straight run; 2026-11-30: 44, the display ribbon's fold)
 CT = 2.5                            # cover thickness
 D = PI_D[1] + PI_PARTS + CLEAR + CT # depth square to the face (face front to cover back)
 BOSS_R, BOSS_L, BOSS_PCD = 3.5, 10.0, 61.5   # r 58..65
@@ -68,6 +68,15 @@ INS_UP_R, INS_UP_D = 2.0, 6.0       # printed insert holes, Preciva M3 x 5 (Ø4.
 INS_SIDE_R = 2.05                   # the same printed on its side + a teardrop (the nightstand's INSERT_R)
 M3_R = 1.7
 HEAD_D_M3, HEAD_T_M3 = 5.5, 3.0     # M3 socket head
+# power jack (Amir, 2026-12-01): the USB-C female end of the 90 deg cable, measured 14.33 x 8.93 x 23.3, cable Ø4.
+# In the back cover, low left (moved up 6 from the placeholder), pointing straight back; the Pi's micro-USB is on
+# its TOP edge (the posts fix it that way round), so nothing is in its way. The cable needs 39 straight from the
+# jack's face before it bends (Amir): the jack stands 3 proud of the cover and the body is 3 deeper. Snug sleeve + epoxy.
+JACK = (14.33, 8.93, 23.3)
+JACK_C = (-30.0, -41.0)
+JACK_R, JACK_OUT, JACK_WALL = 2.0, 3.0, 2.0
+JACK_HOLE = (14.7, 9.35)            # the sleeve's hole (Amir, 2026-12-01): slides in easily, epoxy fills it
+JACK_RUN = 39.0                     # straight cable from the face (Amir)
 KEY_R = 2.0                         # a 2.5 hex key / ball driver along the screw, with room (Ø4)
 
 # ---------------------------------------------------------------- brass foot (3 mm sheet, Carvera), world frame
@@ -178,8 +187,20 @@ def cover_l():
         c -= Pos(*polar(BOSS_PCD, a)) * prism(Circle(M3_R), D - CT - 1, D + 1)
     for i in range(5):                                           # vents over the Pi
         c -= prism(Pos(-10.25, -16.0 + i * 8.0) * SlotCenterToCenter(36.0, 3.0), D - CT - 1, D + 1)
-    c -= prism(Pos(-30.0, -47.0) * SlotCenterToCenter(10.0, 6.0), D - CT - 1, D + 1)   # power cable: place after measuring
+    jl = JACK[2]
+    d_end = D + JACK_OUT - jl + 1.6                              # the jack's cable end stands 1.6 out of the sleeve
+    c += prism(jack_sk(JACK_WALL, JACK_HOLE), d_end, D - CT + 0.1)
+    c -= prism(jack_sk(0, JACK_HOLE), d_end - 1, D + 1)
     return c
+
+
+def jack_sk(e, size=JACK):
+    w, h = size[:2]
+    return Pos(*JACK_C) * RectangleRounded(w + 2 * e, h + 2 * e, JACK_R + e)
+
+
+def jack_l():
+    return prism(jack_sk(0), D + JACK_OUT - JACK[2], D + JACK_OUT)
 
 
 def screen_l():
@@ -286,7 +307,7 @@ def parts():
     body = world(body_l()) + floor + housing
     body = body - groove - holes_b - below
     cover = world(cover_l()) - groove - below                  # one notch: the brass foot passes under it
-    return {"face": world(face_l()), "screen": world(screen_l()), "screws": world(screws_l()), "pi": world(pi_l()),
+    return {"face": world(face_l()), "screen": world(screen_l()), "screws": world(screws_l()), "pi": world(pi_l()), "jack": world(jack_l()),
             "body": body, "cover": cover, "foot": foot}
 
 
@@ -306,6 +327,8 @@ def check(P):
           f"face front edge {to_world(0, -R, 0)[2]:.1f} above the table, lowest face point z {zf:.2f}")
     print(f"  foot y {fy0:.1f}..{fy1:.1f}: {by - fy0:.1f} under the body (at its top), {fy1 - by:.1f} out behind")
     print(f"  face {T:.1f}: lip {LIP} (glass {GLASS_AIR:.1f} behind it), the glass's back flush with the wood's back ({FRONT_T:+.1f})")
+    run = D + JACK_OUT - (GLASS_D0 + GLASS_T)
+    print(f"  power jack: {run:.1f} from its face to the glass's back, the cable needs {JACK_RUN:.0f} straight  {flag(run >= JACK_RUN)}")
     print(f"  ledge r {LEDGE_R} vs board corners r {BOARD[2]}: {LEDGE_R - BOARD[2]:.1f} clear  {flag(LEDGE_R - BOARD[2] >= 2)}")
     bw, bh = BOARD[0] / 2, BOARD[1] / 2                          # tabs vs the board's edges (board behind the glass)
     gap = min(math.hypot(max(abs(x) - bw, 0), max(abs(y) - bh, 0)) for x, y in SCREEN_HOLES) - TAB_R

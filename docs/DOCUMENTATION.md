@@ -47,7 +47,7 @@ Nothing designed or bought yet. Code: https://github.com/PDCLeska/desk-clock
    the ledge, an M4 x 6 bites its hole; with a PLA stand-in lip ring, the glass's 0.2 air.
 2. **Back slice** (the last 6 mm + the cover): the cover's fit (0.25), 2 bosses with inserts, M3 x 8 bite.
 3. **Groove slice** (the bottom with the groove + one foot insert): the brass slides in (0.25), the insert sets.
-4. Later: the USB-C bracket in the cover.
+4. Done (2026-12-01): the USB-C jack (14.33 x 8.93 x 23.3, cable Ø4) in a printed sleeve on the back cover, low left, standing 3 proud; the body 3 deeper (47) so the cable runs 41 straight to the glass (needs 39, Amir); snug + epoxy (`JACK_*` in clock.py, docs/clock_jack_section.png).
 
 **E. Not modelled yet:** the DSI ribbon's path; the screen's power wires (if any); the power cable inside; the Pi's
 heat (5 vents: check its temperature closed up).
