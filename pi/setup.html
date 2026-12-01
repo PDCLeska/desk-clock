@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- Sea Clock setup: the phone page (the clock's Setup page shows its QR). Same settings as the round screen
+     (clockapp.py /config): every change saves at once and shows on the clock within a few seconds. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sea Clock Setup</title>
+<style>
+@font-face{font-family:Inter;src:url(fonts/inter-latin-wght-normal.woff2) format("woff2");font-weight:100 900}
+:root{--bg:#132229;--card:#1b2d35;--line:#2a3f48;--ink:#ede4d3;--soft:#d9cfbd;--mute:#84999f;--brass:#c5a16a;--bad:#d77a6a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Inter,system-ui,sans-serif;padding:20px 16px 60px}
+h1{font-size:24px;margin:4px 0 2px}
+.sub{color:var(--mute);margin:0 0 18px;font-size:14px}
+details{background:var(--card);border-radius:16px;margin:0 0 12px;overflow:hidden}
+summary{list-style:none;padding:16px 18px;cursor:pointer;display:flex;align-items:center;gap:12px}
+summary::-webkit-details-marker{display:none}
+summary b{font-size:17px;flex:1}
+summary span{color:var(--mute);font-size:14px}
+summary::after{content:"›";color:var(--brass);font-size:24px;transition:transform .2s}
+details[open] summary::after{transform:rotate(90deg)}
+.in{padding:0 18px 18px;border-top:1px solid var(--line)}
+.row{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row .grow{flex:1;min-width:0}
+.mute{color:var(--mute);font-size:14px}
+label{display:block;color:var(--soft);margin:14px 0 6px;font-size:14px}
+input[type=text],input[type=password],input[type=search],input[type=time]{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);
+  background:#0f1b21;color:var(--ink);font:inherit}
+input[type=range]{width:100%;accent-color:var(--brass)}
+button{font:inherit;border-radius:12px;border:1px solid var(--brass);background:transparent;color:var(--brass);padding:10px 14px;cursor:pointer}
+button.solid{background:var(--brass);color:#132229;font-weight:600}
+button.icon{border:0;padding:4px 3px;font-size:16px;color:var(--mute)}
+#locs .row{gap:4px}
+#locs input{padding:10px}
+button.icon.on{color:var(--brass)}
+.val{font-weight:700;font-size:20px;color:var(--ink)}
+.switch{position:relative;width:52px;height:30px;flex:none}
+.switch input{opacity:0;width:0;height:0}
+.switch i{position:absolute;inset:0;border-radius:15px;background:#2f434b;transition:.2s}
+.switch i::after{content:"";position:absolute;width:22px;height:22px;left:4px;top:4px;border-radius:50%;background:var(--ink);transition:.2s}
+.switch input:checked+i{background:var(--brass)}
+.switch input:checked+i::after{left:26px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.msg{margin-top:10px;font-size:14px;color:var(--mute);word-break:break-word}
+.msg.bad{color:var(--bad)}
+.res{padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.res:last-child{border-bottom:0}
+.tag{font-size:12px;color:var(--brass);border:1px solid var(--brass);border-radius:8px;padding:1px 6px;margin-left:6px}
+.soon{opacity:.5}
+</style>
+</head>
+<body>
+<h1>Sea Clock Setup</h1>
+<p class="sub">Changes save by themselves and show on the clock in a few seconds.</p>
+
+<details id="dWifi"><summary><b>Wi-Fi</b><span id="sWifi">…</span></summary><div class="in">
+  <div class="row"><div class="grow"><div class="val" id="wName">--</div><div class="mute" id="wInfo"></div></div></div>
+  <label>Join a network</label>
+  <div id="nets" class="mute">looking…</div>
+  <div id="join" hidden>
+    <label id="jLbl">Password</label>
+    <input id="jPw" type="password" autocomplete="off">
+    <div style="display:flex;gap:10px;margin-top:10px"><button class="solid" id="jGo">Connect</button><button id="jCancel">Cancel</button></div>
+  </div>
+  <div class="msg" id="wMsg"></div>
+</div></details>
+
+<details id="dDisp"><summary><b>Display</b><span id="sDisp">…</span></summary><div class="in">
+  <label>Brightness <span class="val" id="bVal"></span></label>
+  <input id="bRange" type="range" min="5" max="100" step="5">
+</div></details>
+
+<details id="dNight"><summary><b>Night mode</b><span id="sNight">…</span></summary><div class="in">
+  <div class="row"><div class="grow">Automatic<div class="mute">red time only, on a schedule</div></div>
+    <label class="switch"><input id="nAuto" type="checkbox"><i></i></label></div>
+  <div class="two"><div><label>Start</label><input id="nStart" type="time" step="300"></div>
+                   <div><label>End</label><input id="nEnd" type="time" step="300"></div></div>
+  <label>Night brightness <span class="val" id="nbVal"></span></label>
+  <input id="nbRange" type="range" min="1" max="30" step="1">
+</div></details>
+
+<details id="dClock"><summary><b>Clock</b><span id="sClock">…</span></summary><div class="in">
+  <label>Home location (shown on the clock)</label>
+  <input id="cHome" type="text">
+  <div class="msg">Time zone: <span id="cTz"></span> (the clock's own)</div>
+</div></details>
+
+<details id="dLoc" open><summary><b>Marine locations</b><span id="sLoc">…</span></summary><div class="in">
+  <div id="locs"></div>
+  <label>Add a beach or marina</label>
+  <input id="q" type="search" placeholder="Search: Lefkada, Haifa, Nazaré…" autocomplete="off">
+  <div id="results"></div>
+  <div class="msg" id="lMsg"></div>
+</div></details>
+
+<details class="soon"><summary><b>Google Calendar</b><span>Future</span></summary><div class="in"><p class="mute">Account and calendar sync: later.</p></div></details>
+
+<script>
+const $=i=>document.getElementById(i);
+let CFG=null,saving=0;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function save(part){saving++;try{const r=await fetch('/config',{method:'POST',body:JSON.stringify(part)});CFG=await r.json();show()}
+  catch(e){}finally{saving--}}
+let tmr={};const later=(k,f,ms=300)=>{clearTimeout(tmr[k]);tmr[k]=setTimeout(f,ms)};
+
+function show(){const c=CFG,N=c.nightMode;
+  $('sDisp').textContent=c.display.brightness+'%';
+  if(document.activeElement!=$('bRange'))$('bRange').value=c.display.brightness;$('bVal').textContent=c.display.brightness+'%';
+  $('sNight').textContent=N.automatic?`${N.startTime}–${N.endTime}`:'Off';
+  $('nAuto').checked=N.automatic;
+  if(document.activeElement!=$('nStart'))$('nStart').value=N.startTime;if(document.activeElement!=$('nEnd'))$('nEnd').value=N.endTime;
+  if(document.activeElement!=$('nbRange'))$('nbRange').value=N.brightness;$('nbVal').textContent=N.brightness+'%';
+  $('sClock').textContent=c.clock.home;if(document.activeElement!=$('cHome'))$('cHome').value=c.clock.home;
+  $('cTz').textContent=Intl.DateTimeFormat().resolvedOptions().timeZone+' on this phone; the clock uses its own';
+  drawLocs()}
+
+// ---- display, night, clock ----
+$('bRange').oninput=e=>{$('bVal').textContent=e.target.value+'%';later('b',()=>save({display:{brightness:+e.target.value}}),150)};
+$('nAuto').onchange=e=>save({nightMode:{automatic:e.target.checked}});
+$('nStart').onchange=e=>e.target.value&&save({nightMode:{startTime:e.target.value}});
+$('nEnd').onchange=e=>e.target.value&&save({nightMode:{endTime:e.target.value}});
+$('nbRange').oninput=e=>{$('nbVal').textContent=e.target.value+'%';later('nb',()=>save({nightMode:{brightness:+e.target.value}}),150)};
+$('cHome').oninput=e=>later('home',()=>e.target.value.trim()&&save({clock:{home:e.target.value.trim()}}),600);
+
+// ---- marine locations: order, default, rename, remove, add ----
+function setLocs(list,def){save({marine:{locations:list,default:def??CFG.marine.default}})}
+function drawLocs(){const L=CFG.marine.locations,d=CFG.marine.default,box=$('locs');
+  $('sLoc').textContent=L.length+' saved';
+  if(box.contains(document.activeElement))return;
+  box.innerHTML=L.map((l,i)=>`<div class="row" data-i="${i}">
+    <button class="icon ${l.id==d?'on':''}" data-a="def" title="default on the clock">${l.id==d?'★':'☆'}</button>
+    <div class="grow"><input type="text" value="${esc(l.n)}" data-a="name"></div>
+    <button class="icon" data-a="up" ${i==0?'disabled':''}>▲</button><button class="icon" data-a="down" ${i==L.length-1?'disabled':''}>▼</button>
+    <button class="icon" data-a="del" ${L.length<2?'disabled':''}>✕</button></div>`).join('')+
+    `<div class="mute" style="padding-top:8px">★ = shown on the clock. Rename by editing the name.</div>`}
+$('locs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.closest('.row').dataset.i,L=CFG.marine.locations.slice();
+  if(b.dataset.a=='def')return setLocs(L,L[i].id);
+  if(b.dataset.a=='up'&&i>0)[L[i-1],L[i]]=[L[i],L[i-1]];
+  if(b.dataset.a=='down'&&i<L.length-1)[L[i+1],L[i]]=[L[i],L[i+1]];
+  if(b.dataset.a=='del'){if(!confirm(`Remove ${L[i].n}?`))return;const gone=L.splice(i,1)[0];
+    return setLocs(L,gone.id==CFG.marine.default?L[0].id:undefined)}
+  setLocs(L)});
+$('locs').addEventListener('change',e=>{if(e.target.dataset.a!='name')return;const i=+e.target.closest('.row').dataset.i,L=CFG.marine.locations.slice();
+  const n=e.target.value.trim();if(!n)return drawLocs();L[i]={...L[i],n};setLocs(L);e.target.blur()});
+// search: Open-Meteo geocoding (no key); a place is kept only if the wave model has data there
+$('q').oninput=e=>later('q',()=>find(e.target.value.trim()),400);
+async function find(q){const box=$('results');if(q.length<2){box.innerHTML='';return}
+  try{const r=await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=8&language=en`)).json();
+    const R=r.results||[];box.innerHTML=R.length?R.map((p,i)=>`<div class="res" data-i="${i}"><b>${esc(p.name)}</b>
+      <span class="mute">${esc([p.admin1,p.country].filter(Boolean).join(', '))} · ${p.latitude.toFixed(2)}, ${p.longitude.toFixed(2)}</span></div>`).join(''):'<div class="mute">nothing found</div>';
+    box.onclick=ev=>{const d=ev.target.closest('.res');if(d)add(R[+d.dataset.i])}}catch(e){box.innerHTML='<div class="mute">search needs the internet</div>'}}
+async function add(p){const m=$('lMsg');m.className='msg';m.textContent=`checking wave data at ${p.name}…`;
+  let has=false;try{const r=await (await fetch(`https://marine-api.open-meteo.com/v1/marine?latitude=${p.latitude}&longitude=${p.longitude}&hourly=wave_height&models=meteofrance_wave&forecast_days=1`)).json();
+    has=(r.hourly&&Object.values(r.hourly).some((v,i)=>i>0&&Array.isArray(v)&&v.some(x=>x!=null)))}catch(e){}
+  if(!has){m.className='msg bad';m.textContent=`No wave data at ${p.name} (inland, or too close to the shore for the model). Try a nearby place on the coast.`;return}
+  const L=CFG.marine.locations.slice(),id=(p.name.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'')||'p')+'-'+Date.now().toString(36).slice(-4);
+  L.push({id,n:p.name,lat:+p.latitude.toFixed(3),lon:+p.longitude.toFixed(3)});setLocs(L);
+  m.textContent=`${p.name} added.`;$('q').value='';$('results').innerHTML=''}
+
+// ---- wi-fi ----
+let joinSsid=null;
+async function wifi(){try{const w=await (await fetch('/wifi')).json();
+  const st={connected:'Connected',connecting:'Connecting…',disconnected:'Not connected'}[w.state]||w.state;
+  $('sWifi').textContent=w.ssid||st;$('wName').textContent=w.ssid||'No network';
+  $('wInfo').textContent=[st,w.ip&&('IP '+w.ip),w.signal!=null&&`signal ${w.signal}%`].filter(Boolean).join(' · ')}catch(e){}}
+async function scan(){try{const N=await (await fetch('/wifi/scan')).json();
+  $('nets').innerHTML=N.length?N.map((n,i)=>`<div class="res" data-i="${i}"><b>${esc(n.ssid)}</b> <span class="mute">${n.signal}%${n.secure?' · 🔒':''}</span></div>`).join(''):'none seen';
+  $('nets').onclick=e=>{const d=e.target.closest('.res');if(!d)return;const n=N[+d.dataset.i];joinSsid=n.ssid;
+    $('join').hidden=false;$('jLbl').textContent=n.secure?`Password for ${n.ssid}`:`${n.ssid} (open)`;$('jPw').hidden=!n.secure;$('jPw').value='';$('jPw').focus()}}
+  catch(e){$('nets').textContent='could not look'}}
+$('jCancel').onclick=()=>{$('join').hidden=true;joinSsid=null};
+$('jGo').onclick=async()=>{const m=$('wMsg');m.className='msg';m.textContent=`joining ${joinSsid}… (the phone may lose the clock if the network changes)`;
+  try{const r=await (await fetch('/wifi',{method:'POST',body:JSON.stringify({ssid:joinSsid,password:$('jPw').value})})).json();
+    m.className=r.ok?'msg':'msg bad';m.textContent=r.ok?`Joined ${joinSsid}.`:`Could not join: ${r.msg}`;if(r.ok){$('join').hidden=true;wifi()}}
+  catch(e){m.className='msg bad';m.textContent='no answer from the clock (it may have moved to the new network)'}};
+$('dWifi').addEventListener('toggle',e=>{if(e.target.open)scan()});
+
+async function pull(){if(saving)return;try{const c=await (await fetch('/config',{cache:'no-store'})).json();
+  if(JSON.stringify(c)!=JSON.stringify(CFG)){CFG=c;show()}}catch(e){}}
+pull();wifi();setInterval(pull,4000);setInterval(wifi,10000);
+</script>
+</body>
+</html>

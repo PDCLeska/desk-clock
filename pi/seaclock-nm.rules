@@ -1,0 +1,8 @@
+// Lets the clock's page server (user leskamir) join Wi-Fi networks and start its setup hotspot through
+// NetworkManager without a password prompt. Install once (needs sudo):
+//   sudo cp ~/clock/seaclock-nm.rules /etc/polkit-1/rules.d/50-seaclock-nm.rules
+polkit.addRule(function (action, subject) {
+  if (action.id.indexOf("org.freedesktop.NetworkManager.") == 0 && subject.user == "leskamir") {
+    return polkit.Result.YES;
+  }
+});

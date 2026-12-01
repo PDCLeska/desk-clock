@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- UX mockup (2026-12-01): the desk clock's ONE page. Untouched: the time here, big; the sea below it.
+     Swipe: scrub the forecast forward from now (?h=18 shows +18 h). Illustrative numbers. -->
+<meta charset="utf-8">
+<title>Home mock</title>
+<style>
+@font-face{font-family:Inter;src:url(../pi/fonts/inter-latin-wght-normal.woff2) format("woff2");font-weight:100 900}
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+body{display:flex;align-items:center;justify-content:center}
+svg{width:800px;height:800px;display:block;font-family:Inter,sans-serif}
+.t{fill:#ede4d3;font-weight:700}.l{fill:#d9cfbd;font-weight:500}.m{fill:#728f98;font-weight:500}.b{fill:#c5a16a}
+</style>
+</head>
+<body>
+<svg viewBox="0 0 800 800" xmlns="http://www.w3.org/2000/svg">
+<defs>
+  <radialGradient id="face" cx="50%" cy="45%" r="55%">
+    <stop offset="0" stop-color="#18292f"/><stop offset=".75" stop-color="#101d25"/><stop offset="1" stop-color="#0a1318"/></radialGradient>
+  <linearGradient id="seaFill" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#c5a16a" stop-opacity=".45"/><stop offset=".6" stop-color="#1d3a44" stop-opacity=".15"/><stop offset="1" stop-color="#1d3a44" stop-opacity="0"/></linearGradient>
+  <linearGradient id="fade" x1="0" y1="0" x2="1" y2="0">
+    <stop offset=".1" stop-color="#fff" stop-opacity="0"/><stop offset=".3" stop-color="#fff"/><stop offset=".7" stop-color="#fff"/><stop offset=".9" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <mask id="seaMask" maskUnits="userSpaceOnUse" x="0" y="0" width="800" height="800"><rect x="0" y="480" width="800" height="90" fill="url(#fade)"/></mask>
+  <clipPath id="c"><circle cx="400" cy="400" r="400"/></clipPath>
+  <symbol id="i-pin" viewBox="0 0 24 32"><path d="M12 0C5.4 0 0 5.3 0 11.9 0 20.6 12 32 12 32s12-11.4 12-20.1C24 5.3 18.6 0 12 0zm0 17a5.2 5.2 0 1 1 0-10.4A5.2 5.2 0 0 1 12 17z" fill="#c5a16a"/></symbol>
+  <symbol id="i-wind" viewBox="0 0 64 64" fill="none" stroke="#c5a16a" stroke-width="5" stroke-linecap="round">
+    <path d="M4 22h34a8 8 0 1 0-8-8"/><path d="M4 34h48a8 8 0 1 1-8 8"/><path d="M4 46h24a7 7 0 1 1-7 7"/></symbol>
+  <symbol id="i-waves" viewBox="0 0 64 56" fill="none" stroke="#c5a16a" stroke-width="6" stroke-linecap="round">
+    <path d="M4 10q7-7 14 0t14 0 14 0 14 0"/><path d="M4 28q7-7 14 0t14 0 14 0 14 0"/><path d="M4 46q7-7 14 0t14 0 14 0 14 0"/></symbol>
+  <symbol id="i-temp" viewBox="0 0 32 64" fill="none" stroke="#c5a16a" stroke-width="5" stroke-linecap="round">
+    <path d="M10 40V10a6 6 0 0 1 12 0v30a11 11 0 1 1-12 0z"/><circle cx="16" cy="49" r="4" fill="#c5a16a"/></symbol>
+</defs>
+<g clip-path="url(#c)">
+  <circle cx="400" cy="400" r="400" fill="url(#face)"/>
+  <g transform="translate(400 400)">
+    <circle r="396" fill="none" stroke="#3a4c53" stroke-width="4"/>
+    <g id="ticks"></g>
+    <g id="sec"><path d="M0 -352 L15 -394 L0 -384 Z" fill="#c5a16a"/><path d="M0 -352 L-15 -394 L0 -384 Z" fill="#ede4d3"/></g>
+  </g>
+
+  <!-- the sea's place and its time: small, top -->
+  <g text-anchor="middle">
+    <text id="top" x="400" y="196" font-size="30"><tspan class="l">Herzliya</tspan><tspan class="t" dx="12">22:21</tspan></text>
+    <use id="pin" href="#i-pin" x="0" y="171" width="20" height="27"/>
+
+    <!-- the time: the one-second answer -->
+    <text id="time" class="t" x="400" y="398" font-size="176" font-weight="600" letter-spacing="-4">15:21</text>
+    <text id="date" class="b" x="400" y="452" font-size="26" font-weight="600" letter-spacing="3">TUE 1 DEC</text>
+  </g>
+
+  <!-- the sea: the three-second answer. The wave's height = the real height, its speed = the real period -->
+  <g mask="url(#seaMask)"><path id="s1" fill="url(#seaFill)"/><path id="s2" fill="none" stroke="#d8bd8c" stroke-width="3.5"/></g>
+
+  <g text-anchor="middle">
+    <use href="#i-wind" x="178" y="572" width="34" height="34"/>
+    <text x="262" y="602" class="t" font-size="40"><tspan id="wS">3</tspan><tspan font-size="22" dx="4">kt</tspan></text>
+    <g id="arrow" transform="translate(320 590)"><path d="M0 -14 L9 10 L0 5 L-9 10 Z" fill="#c5a16a"/></g>
+
+    <use href="#i-waves" x="356" y="577" width="34" height="30"/>
+    <text x="440" y="602" class="t" font-size="40"><tspan id="vH">0.9</tspan><tspan font-size="22" dx="4">m</tspan></text>
+
+    <use href="#i-temp" x="502" y="572" width="17" height="34"/>
+    <text x="560" y="602" class="t" font-size="40"><tspan id="tW">21</tspan><tspan font-size="22" dx="2">°C</tspan></text>
+
+    <text id="day" class="m" x="400" y="650" font-size="22">sunset 16:35 · 1 h 14 of light</text>
+  </g>
+
+  <!-- only while scrubbing: 72 h ahead, nights shaded, the dot = the hour shown -->
+  <g id="scrub" display="none">
+    <g id="nights"></g>
+    <line x1="270" y1="686" x2="530" y2="690" stroke="#c5a16a" stroke-width="3" stroke-linecap="round" opacity=".7"/>
+    <circle id="hdot" cx="270" cy="686" r="9" fill="#c5a16a" stroke="#efe2c6" stroke-width="2"/>
+    <text class="m" x="270" y="714" font-size="17" text-anchor="middle">now</text>
+    <text class="m" x="530" y="714" font-size="17" text-anchor="middle">+3 days</text>
+  </g>
+</g>
+</svg>
+<script>
+const $=i=>document.getElementById(i),NS='http://www.w3.org/2000/svg';
+const pt=(d,r)=>[r*Math.sin(d*Math.PI/180),-r*Math.cos(d*Math.PI/180)];
+function el(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e}
+for(let d=0;d<360;d+=6){const big=d%30==0;const[x1,y1]=pt(d,big?364:378),[x2,y2]=pt(d,392);
+  el('line',{x1,y1,x2,y2,stroke:big?'#ede4d3':'#728f98','stroke-width':big?4:1.5},$('ticks'))}
+const H=+(new URLSearchParams(location.search).get('h')||0);
+// illustrative: now, and +18 h (a westerly filling in)
+const F=H?{w:12,dir:270,h:1.4,p:8,tw:21,time:'09:00',date:'WED 2 DEC · +18 H',top:'16:00',day:'sunrise 06:24 · 10 h of light'}
+         :{w:3,dir:141,h:0.9,p:7,tw:21,time:'15:21',date:'TUE 1 DEC',top:'22:21',day:'sunset 16:35 · 1 h 14 of light'};
+$('wS').textContent=F.w;$('vH').textContent=F.h.toFixed(1);$('tW').textContent=F.tw;$('day').textContent=F.day;
+$('arrow').setAttribute('transform',`translate(320 590) rotate(${F.dir+180})`);   // points where the wind goes
+$('time').textContent=F.time;$('date').textContent=F.date;
+$('top').lastElementChild.textContent=F.top;
+if(H){$('time').setAttribute('style','fill:#d8bd8c');$('scrub').setAttribute('display','');$('sec').setAttribute('display','none');
+  $('hdot').setAttribute('cx',270+260*H/72);
+  // nights in the next 72 h (from 15:00 today): 16:35-06:24 each day
+  for(let d=0;d<3;d++){const a=1.6+24*d,b=15.4+24*d;
+    el('rect',{x:270+260*a/72,y:679,width:260*Math.min(72-a,b-a)/72,height:14,rx:4,fill:'#22343c'},$('nights'))}}
+{const w=$('top').getComputedTextLength(),x0=400-(w+44)/2;$('pin').setAttribute('x',x0);$('top').setAttribute('x',x0+44+w/2)}
+// the wave
+const amp=4+F.h*6,K=2*Math.PI/200;let t=0;
+function y(x,t,y0,a){const w=2*Math.PI/F.p;return y0+a*(.75+.25*Math.sin(K/5*x-w/10*t))*Math.sin(K*x-w*t)}
+function frame(){t+=1/30;let d='';for(let x=80;x<=720;x+=8)d+=(d?'L':'M')+x+' '+y(x,t,520,amp).toFixed(1);
+  $('s2').setAttribute('d',d);$('s1').setAttribute('d',d+'L720 570L80 570Z')}
+frame();setInterval(frame,33);
+if(!H){const d=new Date(2026,11,1,15,21,38);$('sec').setAttribute('transform',`rotate(${d.getSeconds()*6})`)}
+</script>
+</body>
+</html>

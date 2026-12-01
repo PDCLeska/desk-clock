@@ -1,288 +1,522 @@
 <!doctype html>
 <html lang="en">
 <head>
-<!-- Desk clock copy of wave-machine/pi/screen.html: "warm nautical" colours to sit with the maple and brass (2026-11-29). -->
+<!-- Sea Clock screen (Amir's spec rev 2.0, 2026-12-01). Round 800 x 800, warm nautical colours.
+     Pages: clock (home) | forecast (tap below the wave) | locations (tap the place on the forecast)
+            goodnight (tap above the wave) | settings (swipe left): wi-fi, display, night mode, setup (QR to the phone page).
+     Settings live on the Pi (clockapp.py /config, the same as the phone page's); served elsewhere, the defaults.
+     Data: Open-Meteo marine + forecast, no key, every 15 min; the last good one kept per place (offline: shown, marked old).
+     All times in the clock's own zone (the Pi's); daylight from the sea's sunrise / sunset.
+     Test: ?page=forecast|list|night|settings|wifi|display|nightset|picker|setup  &day=1  -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=800,height=800">
-<title>Wave screen</title>
-<!-- The round 3.4" screen (800 x 800) on the walnut front. Look after Amir's picture (2026-11-10), layout his way:
-     the COMPASS IS THE WHOLE SCREEN (its ring is the screen's edge); inside it: the place, wind and waves side by
-     side, a moving sea band, the day bar. The wind arrow sits on the ring where the wind comes FROM and points into
-     the circle. Real forecast (Open-Meteo) for Herzliya. Tap the sea to stop / run (live when served by waveapp).
-     Arrow keys (later: the knob) scrub the forecast 0-72 h; ?demo=1 scrubs by itself. -->
+<title>Desk clock</title>
 <style>
 @font-face{font-family:Inter;src:url(fonts/inter-latin-wght-normal.woff2) format("woff2");font-weight:100 900}
 html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none;touch-action:none;overscroll-behavior:none}
 body{display:flex;align-items:center;justify-content:center}
 svg{width:800px;height:800px;display:block;font-family:Inter,"DejaVu Sans",sans-serif;-webkit-user-select:none;user-select:none}
-.t{fill:#ede4d3;font-weight:700}
-.l{fill:#d9cfbd;font-weight:500}
-.m{fill:#728f98;font-weight:500}
-.b{fill:#c5a16a}
-svg.clock .sea,svg:not(.clock) .clk,svg.places .sea,svg:not(.places) .lst{display:none}
-.sea,.clk,.lst{animation:fade .35s ease}
+.t{fill:#ede4d3;font-weight:700}.l{fill:#d9cfbd;font-weight:500}.m{fill:#84999f;font-weight:500}.b{fill:#c5a16a}
+.pg{display:none}
+svg[data-p=clock] .p-clock,svg[data-p=forecast] .p-forecast,svg[data-p=list] .p-list,svg[data-p=setup] .p-setup,svg[data-p=night] .p-night,svg[data-p=settings] .p-settings,svg[data-p=wifi] .p-wifi,svg[data-p=display] .p-display,svg[data-p=nightset] .p-nightset,svg[data-p=picker] .p-picker{display:inline;animation:fade .3s ease}
+svg[data-p=night] .face{display:none}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 </style>
 </head>
 <body>
-<svg viewBox="0 0 800 800" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <radialGradient id="face" cx="50%" cy="45%" r="55%">
-      <stop offset="0" stop-color="#18292f"/><stop offset=".75" stop-color="#101d25"/><stop offset="1" stop-color="#0a1318"/>
-    </radialGradient>
-    <linearGradient id="wedge" x1="0" y1="1" x2="0" y2="0">
-      <stop offset="0" stop-color="#c5a16a" stop-opacity=".0"/><stop offset="1" stop-color="#c5a16a" stop-opacity=".45"/>
-    </linearGradient>
-    <linearGradient id="seaFill" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#c5a16a" stop-opacity=".5"/><stop offset=".55" stop-color="#1d3a44" stop-opacity=".18"/><stop offset="1" stop-color="#1d3a44" stop-opacity="0"/>
-    </linearGradient>
-    <filter id="glow" x="-10%" y="-50%" width="120%" height="200%"><feGaussianBlur stdDeviation="4"/></filter>
-    <clipPath id="faceClip"><circle cx="400" cy="400" r="400"/></clipPath>
-    <linearGradient id="seaFade" x1="0" y1="0" x2="1" y2="0">
-      <stop offset=".12" stop-color="#fff" stop-opacity="0"/><stop offset=".3" stop-color="#fff"/><stop offset=".7" stop-color="#fff"/><stop offset=".88" stop-color="#fff" stop-opacity="0"/>
-    </linearGradient>
-    <mask id="seaMask" maskUnits="userSpaceOnUse" x="0" y="0" width="800" height="800"><rect x="0" y="470" width="800" height="140" fill="url(#seaFade)"/></mask>
-    <!-- icons -->
-    <symbol id="i-pin" viewBox="0 0 24 32"><path d="M12 0C5.4 0 0 5.3 0 11.9 0 20.6 12 32 12 32s12-11.4 12-20.1C24 5.3 18.6 0 12 0zm0 17a5.2 5.2 0 1 1 0-10.4A5.2 5.2 0 0 1 12 17z" fill="#c5a16a"/></symbol>
-    <symbol id="i-wind" viewBox="0 0 64 64" fill="none" stroke="#c5a16a" stroke-width="5" stroke-linecap="round">
-      <path d="M4 22h34a8 8 0 1 0-8-8"/><path d="M4 34h48a8 8 0 1 1-8 8"/><path d="M4 46h24a7 7 0 1 1-7 7"/></symbol>
-    <symbol id="i-waves" viewBox="0 0 64 56" fill="none" stroke="#c5a16a" stroke-width="6" stroke-linecap="round">
-      <path d="M4 10q7-7 14 0t14 0 14 0 14 0"/><path d="M4 28q7-7 14 0t14 0 14 0 14 0"/><path d="M4 46q7-7 14 0t14 0 14 0 14 0"/></symbol>
-    <symbol id="i-sun" viewBox="0 0 64 44" fill="none" stroke="#ede4d3" stroke-width="4" stroke-linecap="round">
-      <path d="M14 30a18 18 0 0 1 36 0z" fill="#ede4d3"/><path d="M4 36h56M14 42h36"/>
-      <path d="M32 2v6M12 10l4 4M52 10l-4 4M4 24h4M56 24h4"/></symbol>
-  </defs>
+<svg id="S" viewBox="0 0 800 800" xmlns="http://www.w3.org/2000/svg" data-p="clock">
+<defs>
+  <radialGradient id="face" cx="50%" cy="45%" r="55%">
+    <stop offset="0" stop-color="#1a2c33"/><stop offset=".75" stop-color="#132229"/><stop offset="1" stop-color="#0b151a"/></radialGradient>
+  <linearGradient id="seaFill" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#c5a16a" stop-opacity=".42"/><stop offset=".6" stop-color="#1d3a44" stop-opacity=".14"/><stop offset="1" stop-color="#1d3a44" stop-opacity="0"/></linearGradient>
+  <linearGradient id="fade" x1="0" y1="0" x2="1" y2="0">
+    <stop offset=".1" stop-color="#fff" stop-opacity="0"/><stop offset=".3" stop-color="#fff"/><stop offset=".7" stop-color="#fff"/><stop offset=".9" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <mask id="seaMask" maskUnits="userSpaceOnUse" x="0" y="0" width="800" height="800"><rect x="0" y="436" width="800" height="96" fill="url(#fade)"/></mask>
+  <clipPath id="round"><circle cx="400" cy="400" r="400"/></clipPath>
+  <clipPath id="listClip"><rect x="0" y="150" width="800" height="502"/></clipPath>
+  <symbol id="i-pin" viewBox="0 0 24 32"><path d="M12 0C5.4 0 0 5.3 0 11.9 0 20.6 12 32 12 32s12-11.4 12-20.1C24 5.3 18.6 0 12 0zm0 17a5.2 5.2 0 1 1 0-10.4A5.2 5.2 0 0 1 12 17z" fill="#c5a16a"/></symbol>
+  <symbol id="i-wind" viewBox="0 0 64 64" fill="none" stroke="#c5a16a" stroke-width="5" stroke-linecap="round">
+    <path d="M4 22h34a8 8 0 1 0-8-8"/><path d="M4 34h48a8 8 0 1 1-8 8"/><path d="M4 46h24a7 7 0 1 1-7 7"/></symbol>
+  <symbol id="i-waves" viewBox="0 0 64 56" fill="none" stroke="#c5a16a" stroke-width="6" stroke-linecap="round">
+    <path d="M4 10q7-7 14 0t14 0 14 0 14 0"/><path d="M4 28q7-7 14 0t14 0 14 0 14 0"/><path d="M4 46q7-7 14 0t14 0 14 0 14 0"/></symbol>
+  <symbol id="i-temp" viewBox="0 0 32 64" fill="none" stroke="#c5a16a" stroke-width="5" stroke-linecap="round">
+    <path d="M10 40V10a6 6 0 0 1 12 0v30a11 11 0 1 1-12 0z"/><circle cx="16" cy="49" r="4" fill="#c5a16a"/></symbol>
+  <symbol id="i-sun" viewBox="-16 -16 32 32" fill="#c5a16a" stroke="#c5a16a" stroke-width="2.5" stroke-linecap="round">
+    <circle r="6"/><path d="M0 -14v4M0 10v4M-14 0h4M10 0h4M-10 -10l3 3M7 7l3 3M-10 10l3 -3M7 -7l3 -3"/></symbol>
+  <symbol id="i-moon" viewBox="-16 -16 32 32"><path d="M4 -12a12 12 0 1 0 8 18a10 10 0 0 1 -8 -18z" fill="#c5a16a"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="#c5a16a" stroke-width="2.4" stroke-linejoin="round"><path d="M3 11L12 3l9 8M6 9v12h12V9"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="#ede4d3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></symbol>
+  <!-- the one arrow: points where it goes (the label says where it comes from) -->
+  <symbol id="arr" viewBox="-10 -12 20 24" overflow="visible"><path d="M0 -11 L8 9 L0 4 L-8 9 Z" fill="#c5a16a"/></symbol>
+</defs>
 
-  <g clip-path="url(#faceClip)">
-  <circle cx="400" cy="400" r="400" fill="url(#face)"/>
+<g clip-path="url(#round)">
+  <circle class="face" cx="400" cy="400" r="400" fill="url(#face)"/>
 
-  <!-- the compass ring = the screen's edge -->
-  <g transform="translate(400 400)">
-    <circle r="396" fill="none" stroke="#3a4c53" stroke-width="4"/>
-    <circle r="352" fill="none" stroke="#22343c" stroke-width="2"/>
-    <path id="wedgeP" class="sea" fill="url(#wedge)"/>
-    <!-- clock: the seconds light the ring from the top round to the needle -->
-    <circle id="secArc" class="clk" r="374" fill="none" stroke="#c5a16a" stroke-opacity="0" stroke-width="44" transform="rotate(-90)"/>
-    <g id="ticks"></g>
-    <g id="cards" class="sea"></g>
-    <g id="cardsC" class="clk"></g>
-    <!-- wind: on the ring where it comes from, pointing in -->
-    <g id="needle" class="sea"><path d="M0 -344 L19 -396 L0 -384 Z" fill="#c5a16a"/><path d="M0 -344 L-19 -396 L0 -384 Z" fill="#ede4d3"/></g>
-    <g id="secNeedle" class="clk"><path d="M0 -344 L19 -396 L0 -384 Z" fill="#c5a16a"/><path d="M0 -344 L-19 -396 L0 -384 Z" fill="#ede4d3"/></g>
+  <!-- ===== clock ===== -->
+  <g class="pg p-clock" text-anchor="middle">
+    <g transform="translate(400 400)">
+      <circle r="396" fill="none" stroke="#3a4c53" stroke-width="4"/>
+      <g id="ticks"></g>
+      <g id="secPtr"><path d="M0 -352 L15 -394 L0 -384 Z" fill="#c5a16a"/><path d="M0 -352 L-15 -394 L0 -384 Z" fill="#ede4d3"/></g>
+    </g>
+    <text id="home" class="l" x="400" y="178" font-size="30">Cary, NC</text>
+    <text id="time" class="t" x="400" y="362" font-size="168" font-weight="600" letter-spacing="-4">--:--</text>
+    <text id="date" class="b" x="400" y="418" font-size="26" font-weight="600" letter-spacing="3">---</text>
+
+    <!-- the sea (as the wave machine): two rows of waves running along, in groups, at the real period -->
+    <g mask="url(#seaMask)">
+      <g opacity=".55"><path id="s3" fill="url(#seaFill)"/><path id="s4" fill="none" stroke="#8f7448" stroke-width="3"/></g>
+      <path id="s1" fill="url(#seaFill)"/>
+      <path id="s2g" fill="none" stroke="#c5a16a" stroke-width="10" opacity=".25" stroke-linejoin="round"/>
+      <path id="s2" fill="none" stroke="#d8bd8c" stroke-width="3.5" stroke-linejoin="round"/>
+    </g>
+
+    <use id="dayIcon" href="#i-sun" x="0" y="532" width="26" height="26"/>
+    <text id="seaName" class="l" x="400" y="554" font-size="26" text-anchor="start">Herzliya Marina</text>
+
+    <use href="#i-wind" x="250" y="574" width="26" height="26"/>
+    <use href="#i-waves" x="388" y="576" width="26" height="23"/>
+    <use href="#i-temp" x="533" y="573" width="14" height="28"/>
+    <text x="263" y="645" class="t" font-size="42"><tspan id="cW">--</tspan><tspan font-size="22" dx="5">kt</tspan></text>
+    <text x="401" y="645" class="t" font-size="42"><tspan id="cH">--</tspan><tspan font-size="22" dx="5">m</tspan></text>
+    <text x="540" y="645" class="t" font-size="42"><tspan id="cA">--</tspan><tspan font-size="26" dx="1">°</tspan></text>
+    <use id="cWa" href="#arr" x="0" y="666" width="16" height="19"/><text id="cWd" class="m" x="0" y="682" font-size="20" text-anchor="start">--</text>
+    <use id="cHa" href="#arr" x="0" y="666" width="16" height="19"/><text id="cHd" class="m" x="0" y="682" font-size="20" text-anchor="start">--</text>
+    <text id="cS" class="m" x="540" y="682" font-size="20">water --°</text>
+    <text id="stale" class="m" x="400" y="720" font-size="17" opacity=".8"></text>
   </g>
 
-  <!-- the clock page (swipe): the time here, the date, and the time at the sea -->
-  <g class="clk" text-anchor="middle">
-    <use id="pinC" href="#i-pin" x="0" y="160" width="28" height="38"/>
-    <text id="hereName" class="t" x="0" y="194" font-size="38" text-anchor="start">Cary, NC</text>
-    <text id="hereTime" class="t" x="400" y="458" font-size="190" font-weight="600" letter-spacing="-4">--:--</text>
-    <text id="hereDate" class="b" x="400" y="520" font-size="30" font-weight="600" letter-spacing="3">---</text>
-    <use href="#i-waves" x="276" y="584" width="46" height="40"/>
-    <text id="seaLine" class="l" x="334" y="616" font-size="30" text-anchor="start"><tspan id="seaName">Herzliya</tspan> <tspan id="seaTime" class="t">--:--</tspan></text>
+  <!-- ===== forecast ===== -->
+  <g class="pg p-forecast" text-anchor="middle">
+    <text class="b" x="400" y="98" font-size="17" font-weight="700" letter-spacing="3">MARINE FORECAST</text>
+    <use id="fPin" href="#i-pin" x="0" y="120" width="20" height="27"/>
+    <text id="fName" class="t" x="400" y="144" font-size="30" text-anchor="start">--</text>
+    <path id="fPrev" d="M262 174 l-10 10 l10 10" fill="none" stroke="#c5a16a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path id="fNext" d="M538 174 l10 10 l-10 10" fill="none" stroke="#c5a16a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <text id="fDate" class="l" x="400" y="192" font-size="22" font-weight="600" letter-spacing="2">TODAY</text>
+    <g id="fc"></g>
   </g>
 
-  <!-- the places list: a tap on the pin (or the name) opens it, a tap on a place picks it, a tap outside closes -->
-  <g class="lst">
-    <rect x="0" y="0" width="800" height="800" fill="transparent" id="lstBg"/>
-    <text class="b" x="400" y="146" font-size="20" font-weight="700" text-anchor="middle" letter-spacing="3">PLACES</text>
-    <g id="rows"></g>
+  <!-- ===== locations ===== -->
+  <g class="pg p-list" text-anchor="middle">
+    <path d="M196 98 l-11 11 l11 11" fill="none" stroke="#c5a16a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <text class="b" x="400" y="118" font-size="17" font-weight="700" letter-spacing="3">LOCATIONS</text>
+    <g clip-path="url(#listClip)"><g id="rows"></g></g>
+    <rect x="270" y="668" width="260" height="50" rx="25" fill="none" stroke="#c5a16a" stroke-width="2"/>
+    <text class="b" x="400" y="700" font-size="21" font-weight="600">Manage locations</text>
   </g>
 
-  <g class="sea">
-  <!-- place -->
-  <use id="pin" href="#i-pin" x="252" y="160" width="28" height="38"/>
-  <text id="place" class="t" x="292" y="194" font-size="38">Herzliya Marina</text>
-  <text id="coord" class="b" x="400" y="232" font-size="24" font-weight="600" text-anchor="middle">32.16° N  34.79° E</text>
-  <rect id="placeTap" x="150" y="140" width="500" height="105" fill="transparent" style="cursor:pointer"/>
-
-  <!-- wind | waves, side by side -->
-  <line x1="400" y1="272" x2="400" y2="478" stroke="#2f434b" stroke-width="2.5"/>
-  <g text-anchor="middle">
-    <use href="#i-wind" x="242" y="262" width="66" height="66"/>
-    <text class="l" x="275" y="364" font-size="28">Wind</text>
-    <text x="275" y="438" class="t" font-size="76"><tspan id="wSpd">18</tspan><tspan font-size="36" dx="8">kt</tspan></text>
-    <text id="wDir" class="m" x="275" y="476" font-size="26">NE (045°)</text>
-
-    <use href="#i-waves" x="492" y="266" width="66" height="58"/>
-    <text class="l" x="525" y="364" font-size="28">Waves</text>
-    <text x="525" y="438" class="t" font-size="76"><tspan id="vH">2.1</tspan><tspan font-size="36" dx="8">m</tspan></text>
-    <text class="m" x="525" y="476" font-size="26"><tspan id="vP">9</tspan> s</text>
+  <!-- ===== goodnight ===== -->
+  <g class="pg p-night" text-anchor="middle">
+    <rect x="0" y="0" width="800" height="800" fill="#000"/>
+    <text id="nTime" x="400" y="440" font-size="200" font-weight="600" letter-spacing="-4" fill="#a52a24" opacity=".75">--:--</text>
+    <text id="nDate" x="400" y="510" font-size="28" font-weight="600" letter-spacing="3" fill="#a52a24" opacity=".6">---</text>
   </g>
 
-  <!-- the sea: the line stays, the waves run along it (y = A sin(kx - wt), in groups), at the forecast period;
-       tap the sea to stop / run the machine: stopped, the sea stands still -->
-  <g mask="url(#seaMask)">
-    <g opacity=".55"><path id="s3" fill="url(#seaFill)"/><path id="s4" fill="none" stroke="#8f7448" stroke-width="3"/></g>
-    <path id="s1" fill="url(#seaFill)"/>
-    <path id="s2g" fill="none" stroke="#c5a16a" stroke-width="10" opacity=".25" stroke-linejoin="round"/>
-    <path id="s2" fill="none" stroke="#d8bd8c" stroke-width="3.5" stroke-linejoin="round"/>
-  </g>
-  <rect id="seaTap" x="80" y="490" width="640" height="115" fill="transparent" style="cursor:pointer"/>
-
-  <!-- day bar: sunrise .. sunset, the dot = the time shown (now, or where the knob is) -->
-  <use href="#i-sun" x="220" y="604" width="42" height="30"/>
-  <use href="#i-sun" x="538" y="604" width="42" height="30"/>
-  <line x1="272" y1="618" x2="528" y2="618" stroke="#c5a16a" stroke-width="4" stroke-linecap="round" opacity=".9"/>
-  <circle id="dot" cx="400" cy="618" r="11" fill="#c5a16a" stroke="#efe2c6" stroke-width="2"/>
-  <text id="rise" class="l" x="272" y="652" font-size="21" text-anchor="start">06:06</text>
-  <text id="set" class="l" x="528" y="652" font-size="21" text-anchor="end">16:47</text>
-  <text id="when" class="b" x="400" y="652" font-size="18" font-weight="700" text-anchor="middle" letter-spacing="2">NOW</text>
+  <!-- ===== settings ===== -->
+  <g class="pg p-settings" text-anchor="middle">
+    <path d="M196 98 l-11 11 l11 11" fill="none" stroke="#c5a16a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><text class="b" x="400" y="118" font-size="17" font-weight="700" letter-spacing="3">SETTINGS</text>
+    <g id="sets"></g>
+    <text class="m" x="400" y="600" font-size="17">swipe right for the clock</text>
   </g>
 
+  <!-- ===== wi-fi: what it is on; joining is on the phone ===== -->
+  <g class="pg p-wifi" text-anchor="middle">
+    <path d="M196 98 l-11 11 l11 11" fill="none" stroke="#c5a16a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><text class="b" x="400" y="118" font-size="17" font-weight="700" letter-spacing="3">WI-FI</text>
+    <text id="wSsid" class="t" x="400" y="262" font-size="40">--</text>
+    <text id="wState" class="b" x="400" y="310" font-size="24" font-weight="600">--</text>
+    <text id="wIp" class="m" x="400" y="354" font-size="22">--</text>
+    <text id="wSig" class="m" x="400" y="388" font-size="18"></text>
+    <rect x="250" y="490" width="300" height="62" rx="31" fill="#c5a16a" fill-opacity=".15" stroke="#c5a16a" stroke-width="2"/>
+    <text class="b" x="400" y="529" font-size="23" font-weight="600">Configure Wi-Fi</text>
+    <text class="m" x="400" y="600" font-size="17">passwords are entered on your phone</text>
   </g>
+
+  <!-- ===== display: the brightness on the round arc ===== -->
+  <g class="pg p-display" text-anchor="middle">
+    <path d="M196 98 l-11 11 l11 11" fill="none" stroke="#c5a16a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><text class="b" x="400" y="182" font-size="17" font-weight="700" letter-spacing="3">DISPLAY</text>
+    <g id="dArc"></g>
+    <text class="m" x="400" y="290" font-size="22">Brightness</text>
+    <text id="dVal" class="t" x="400" y="420" font-size="110" font-weight="600">75%</text>
+    <g id="dMinus"><circle cx="320" cy="545" r="38" fill="#1d2f37" stroke="#c5a16a" stroke-width="2"/><path d="M304 545h32" stroke="#ede4d3" stroke-width="4" stroke-linecap="round"/></g>
+    <g id="dPlus"><circle cx="480" cy="545" r="38" fill="#1d2f37" stroke="#c5a16a" stroke-width="2"/><path d="M464 545h32M480 529v32" stroke="#ede4d3" stroke-width="4" stroke-linecap="round"/></g>
+  </g>
+
+  <!-- ===== night mode: schedule and its own brightness ===== -->
+  <g class="pg p-nightset">
+    <path d="M196 98 l-11 11 l11 11" fill="none" stroke="#c5a16a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><g text-anchor="middle"><text class="b" x="400" y="118" font-size="17" font-weight="700" letter-spacing="3">NIGHT MODE</text></g>
+    <g id="nsRows"></g>
+  </g>
+
+  <!-- ===== time picker: hours and minutes scroll up and down ===== -->
+  <g class="pg p-picker" text-anchor="middle">
+    <path d="M196 98 l-11 11 l11 11" fill="none" stroke="#c5a16a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><text id="pkTitle" class="b" x="400" y="118" font-size="17" font-weight="700" letter-spacing="3">START TIME</text>
+    <rect x="240" y="358" width="320" height="80" rx="40" fill="#1d2f37" stroke="#c5a16a" stroke-width="2"/>
+    <g id="pkCols"></g>
+    <text class="t" x="400" y="414" font-size="52">:</text>
+    <rect x="300" y="648" width="200" height="58" rx="29" fill="#c5a16a" fill-opacity=".25" stroke="#c5a16a" stroke-width="2"/>
+    <text class="t" x="400" y="686" font-size="24">Done</text>
+  </g>
+
+  <!-- ===== setup: one QR to the phone page (Wi-Fi, places, everything) ===== -->
+  <g class="pg p-setup" text-anchor="middle">
+    <path d="M196 98 l-11 11 l11 11" fill="none" stroke="#c5a16a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><text class="b" x="400" y="118" font-size="17" font-weight="700" letter-spacing="3">SETUP</text>
+    <rect x="270" y="160" width="260" height="260" rx="16" fill="#ede4d3"/>
+    <g id="qrG"></g>
+    <text class="l" x="400" y="480" font-size="26">Scan with your phone</text>
+    <text id="sUrl" class="m" x="400" y="516" font-size="20">--</text>
+    <text id="sNote" class="m" x="400" y="560" font-size="17" opacity=".85"></text>
+  </g>
+</g>
 </svg>
 <script>
-const $=i=>document.getElementById(i), NS='http://www.w3.org/2000/svg';
+const $=i=>document.getElementById(i),NS='http://www.w3.org/2000/svg',S=$('S');
 const pt=(d,r)=>[r*Math.sin(d*Math.PI/180),-r*Math.cos(d*Math.PI/180)];
-function el(tag,a,p){const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e}
+function el(t,a,p,txt){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;p.appendChild(e);return e}
+const N8=['N','NE','E','SE','S','SW','W','NW'],cmp=d=>N8[Math.round(((d%360)+360)%360/45)%8];
+const ok=v=>v!=null&&!isNaN(v),num=(v,d)=>ok(v)?(+v).toFixed(d):'--';   // missing is never 0
+const fT=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false});
+const fD=new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric',month:'short'});
+const dstr=d=>fD.format(d).replace(',','').toUpperCase();
 
-// ring ticks: every 2 deg fine (blue), every 10 longer, every 30 bold white
-for(let d=0;d<360;d+=2){const big=d%30==0,mid=d%10==0;
-  const[x1,y1]=pt(d,big?356:mid?372:380),[x2,y2]=pt(d,392);
-  el('line',{x1,y1,x2,y2,stroke:big?'#ede4d3':'#728f98','stroke-width':big?5:mid?2.5:1.5},$('ticks'))}
-[['N',0,40],['E',90,40],['S',180,40],['W',270,40],['NE',45,22],['SE',135,22],['SW',225,22],['NW',315,22]].forEach(([t,d,s])=>{
-  const[x,y]=pt(d,s>30?328:330);el('text',{x,y:y+s*.36,'text-anchor':'middle',class:'t','font-size':s,'font-weight':s>30?700:500},$('cards')).textContent=t});
+// ---------- settings: the Pi's config.json (shared with the phone page); these defaults when served elsewhere ----------
+const LOC0=[
+  {id:'herzliya',n:'Herzliya Marina',lat:32.16,lon:34.79},{id:'hatteras',n:'Cape Hatteras',lat:35.22,lon:-75.53},
+  {id:'wrightsville',n:'Wrightsville Beach',lat:34.21,lon:-77.79},{id:'nazare',n:'Nazaré',lat:39.60,lon:-9.08},
+  {id:'hossegor',n:'Hossegor',lat:43.66,lon:-1.45},{id:'oahu',n:'North Shore, Oahu',lat:21.66,lon:-158.05},
+  {id:'jbay',n:'Jeffreys Bay',lat:-34.05,lon:24.93},{id:'bells',n:'Bells Beach',lat:-38.37,lon:144.28}];
+let CFG={display:{brightness:75},nightMode:{automatic:false,startTime:'22:00',endTime:'07:00',brightness:10},
+         clock:{home:'Cary, NC'},marine:{default:'herzliya',locations:LOC0}},SERVER=false,lastCfg='';
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
+             set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+function merge(a,b){for(const k in b){if(b[k]&&typeof b[k]=='object'&&!Array.isArray(b[k])&&a[k]&&typeof a[k]=='object')merge(a[k],b[k]);else a[k]=b[k]}return a}
+let LOCS=LOC0,defId='herzliya',actId=defId;
+const loc=id=>LOCS.find(l=>l.id==id)||LOCS[0];
+function cfgChanged(){LOCS=CFG.marine.locations&&CFG.marine.locations.length?CFG.marine.locations:LOC0;
+  defId=LOCS.find(l=>l.id==CFG.marine.default)?CFG.marine.default:LOCS[0].id;
+  if(!LOCS.find(l=>l.id==actId))actId=defId;
+  $('home').textContent=CFG.clock.home;
+  LOCS.forEach(l=>{if(!FC[l.id]){const c=store.get('fc_'+l.id,null);if(c)FC[l.id]=c}});
+  load(defId);redraw()}
+async function pull(){try{const r=await fetch('/config',{cache:'no-store'});if(!r.ok)return;const c=await r.json();SERVER=true;
+  const s=JSON.stringify(c);if(s!=lastCfg&&!p0){lastCfg=s;CFG=c;cfgChanged()}}catch(e){}}
+function push(part){merge(CFG,part);lastCfg=JSON.stringify(CFG);
+  if(SERVER)fetch('/config',{method:'POST',body:JSON.stringify(part)}).catch(()=>{});cfgChanged()}
+// the backlight: mode=day|night (the Pi sets that mode's brightness), or pct=N to preview
+let blMode=null;
+function bl(q){if(SERVER)fetch('/backlight?'+q,{method:'POST'}).catch(()=>{})}
+function blFor(p){const m=p=='night'?'night':'day';if(m!=blMode){blMode=m;bl('mode='+m)}}
+// the network (the Pi's), for the Wi-Fi and Setup pages
+let WIFI={ssid:null,state:'unknown',ip:null,signal:null};
+async function getWifi(){try{const r=await fetch('/wifi',{cache:'no-store'});if(r.ok){WIFI=await r.json();redraw()}}catch(e){}}
 
-function wedge(a,b,r0,r1){const[x0,y0]=pt(a,r1),[x1,y1]=pt(b,r1),[x2,y2]=pt(b,r0),[x3,y3]=pt(a,r0);
-  return`M${x3} ${y3}L${x0} ${y0}A${r1} ${r1} 0 0 1 ${x1} ${y1}L${x2} ${y2}A${r0} ${r0} 0 0 0 ${x3} ${y3}Z`}
+// ---------- data: per place {at, h:{unixHour:{wh,wd,wp,sst,ws,wdir,g,air}}, sun:[[rise,set],...]} ----------
+// the models, pinned (the ones Open-Meteo's best match picked for Herzliya, 2026-12-01; all global) so the name
+// shown under the forecast is always true
+const MOD={wind:'icon_seamless',wave:'meteofrance_wave',sea:'meteofrance_currents',name:'Wind DWD ICON · Waves Météo-France MFWAM · Water Mercator'};
+const FC={};
+const busy={};
+async function load(id,force){const L=loc(id),c=FC[id];
+  if(busy[id]||(!force&&c&&Date.now()-c.at<15*60e3))return;busy[id]=1;
+  try{
+    const q=`latitude=${L.lat}&longitude=${L.lon}&timeformat=unixtime&past_days=1&forecast_days=7`;
+    const [m,w]=await Promise.all([
+      fetch(`https://marine-api.open-meteo.com/v1/marine?${q}&hourly=wave_height,wave_direction,wave_period,sea_surface_temperature&models=${MOD.wave},${MOD.sea}`).then(r=>r.json()),
+      fetch(`https://api.open-meteo.com/v1/forecast?${q}&hourly=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m&daily=sunrise,sunset&wind_speed_unit=kn&timezone=auto&models=${MOD.wind}`).then(r=>r.json())]);
+    const h={};
+    w.hourly.time.forEach((t,i)=>h[t]={ws:w.hourly.wind_speed_10m[i],wdir:w.hourly.wind_direction_10m[i],g:w.hourly.wind_gusts_10m[i],air:w.hourly.temperature_2m[i]});
+    const mv=(k,md)=>m.hourly[k+'_'+md]||m.hourly[k]||[];
+    const WH=mv('wave_height',MOD.wave),WD=mv('wave_direction',MOD.wave),WP=mv('wave_period',MOD.wave),SST=mv('sea_surface_temperature',MOD.sea);
+    m.hourly.time.forEach((t,i)=>{const o=h[t]||(h[t]={});o.wh=WH[i];o.wd=WD[i];o.wp=WP[i];o.sst=SST[i]});
+    FC[id]={at:Date.now(),h,sun:w.daily.sunrise.map((r,i)=>[r,w.daily.sunset[i]])};
+    store.set('fc_'+id,FC[id]);redraw();
+  }catch(e){}finally{busy[id]=0}}
+const at=(id,t)=>{const c=FC[id];return(c&&c.h[Math.floor(t/3600)*3600])||{}};
+const isDay=(id,t)=>{const c=FC[id];return c?c.sun.some(([r,s])=>t>=r&&t<s):true};
+setInterval(()=>load(defId,true),15*60e3);
 
-// the sea band: a travelling wave, y = A env sin(kx - wt). Deep water: the groups (env) go at half the wave speed.
+// ---------- clock page ----------
+for(let s=0;s<60;s++){const big=s%5==0,[x1,y1]=pt(s*6,big?362:378),[x2,y2]=pt(s*6,392);
+  el('line',{x1,y1,x2,y2,stroke:big?'#ede4d3':'#84999f','stroke-width':big?4:1.5},$('ticks'))}
+function pair(a,tx,cx,deg,txt){   // [arrow][text] centred on cx; the arrow points where it goes
+  $(tx).textContent=txt;const w=$(tx).getComputedTextLength(),x0=cx-(w+22)/2;
+  $(a).setAttribute('display',ok(deg)?'':'none');
+  $(a).setAttribute('x',x0);$(a).setAttribute('transform',ok(deg)?`rotate(${deg+180} ${x0+8} 675)`:'');
+  $(tx).setAttribute('x',ok(deg)?x0+22:cx-w/2)}
+function centre(icon,tx,iw){const w=$(tx).getComputedTextLength(),x0=400-(w+iw+10)/2;$(icon).setAttribute('x',x0);$(tx).setAttribute('x',x0+iw+10)}
+function drawClock(){
+  const now=Date.now()/1000,f=at(defId,now),L=loc(defId);
+  $('seaName').textContent=L.n;$('dayIcon').setAttribute('href',isDay(defId,now)?'#i-sun':'#i-moon');centre('dayIcon','seaName',26);
+  $('cW').textContent=num(f.ws,0);$('cH').textContent=num(f.wh,1);$('cA').textContent=num(f.air,0);
+  pair('cWa','cWd',263,f.wdir,ok(f.wdir)?cmp(f.wdir):'--');
+  pair('cHa','cHd',401,f.wd,(ok(f.wd)?cmp(f.wd):'--')+(ok(f.wp)?` · ${num(f.wp,0)} s`:''));
+  $('cS').textContent=`water ${num(f.sst,0)}°`;
+  const c=FC[defId],age=c?(Date.now()-c.at)/3600e3:null;
+  $('stale').textContent=!c?'no sea data yet':age>1.5?`sea data ${Math.round(age)} h old`:'';
+  amp=ok(f.wh)?5+Math.min(4,f.wh)*5:5;per=ok(f.wp)?f.wp:7;}
+let amp=8,per=7,tw=0,lastF=0;
 const K=2*Math.PI/200;
-let amp=10, per=7;
+// y = A env sin(kx - wt); deep water: the groups (env) go at half the wave speed
 function yAt(x,t,y0,a,k,w,ph){const env=.72+.28*Math.sin(k/5*x-w/10*t+ph);return y0+a*env*Math.sin(k*x-w*t+ph)}
 function line(t,y0,a,k,w,ph){let d='';for(let x=80;x<=720;x+=8)d+=(d?'L':'M')+x+' '+yAt(x,t,y0,a,k,w,ph).toFixed(1);return d}
-let lastF=0,t=0;
-function sea(ms){requestAnimationFrame(sea);const dt=ms-lastF;if(dt<33)return;lastF=ms;   // 30 frames a second
-  if(page)return clock();                                                                 // the clock page
-  if(running)t+=Math.min(dt,100)/1000;else return;                                      // stopped: the sea stands still
-  const w=2*Math.PI/per,front=line(t,538,amp,K,w,0),back=line(t,524,amp*.65,K*.8,w*Math.sqrt(.8),2);
-  $('s2').setAttribute('d',front);$('s2g').setAttribute('d',front);$('s1').setAttribute('d',front+'L720 600L80 600Z');
-  $('s4').setAttribute('d',back);$('s3').setAttribute('d',back+'L720 600L80 600Z');}
-requestAnimationFrame(sea);
+function tick(ms){requestAnimationFrame(tick);const p=S.dataset.p;if(p!='clock'&&p!='night')return;
+  const dt=ms-lastF;if(dt<33)return;lastF=ms;const d=new Date();
+  const hm=fT.format(d),ds=dstr(d);
+  if(p=='night'){$('nTime').textContent=hm;$('nDate').textContent=ds;return}
+  $('time').textContent=hm;$('date').textContent=ds;
+  $('secPtr').setAttribute('transform',`rotate(${(d.getSeconds()+d.getMilliseconds()/1000)*6})`);
+  tw+=Math.min(dt,100)/1000;const w=2*Math.PI/per,front=line(tw,494,amp,K,w,0),back=line(tw,482,amp*.65,K*.8,w*Math.sqrt(.8),2);
+  $('s2').setAttribute('d',front);$('s2g').setAttribute('d',front);$('s1').setAttribute('d',front+'L720 532L80 532Z');
+  $('s4').setAttribute('d',back);$('s3').setAttribute('d',back+'L720 532L80 532Z')}
+requestAnimationFrame(tick);
 
-// the forecast: Open-Meteo marine (waves) + forecast (wind in knots, sunrise / sunset), free, no key; hourly, by unix
-// time. Fetched every 30 min; the last good one is kept in the browser so a boot without internet still shows it.
-// The places (tap the pin): each one checked to have Open-Meteo wave data (2026-11-13). s = short name (clock page).
-const PLACES=[
-  {n:'Herzliya Marina',s:'Herzliya',lat:32.16,lon:34.79,tz:'Asia/Jerusalem'},
-  {n:'Cape Hatteras',s:'Hatteras',lat:35.22,lon:-75.53,tz:'America/New_York'},
-  {n:'Wrightsville Beach',s:'Wrightsville',lat:34.21,lon:-77.79,tz:'America/New_York'},
-  {n:'Nazaré',s:'Nazaré',lat:39.60,lon:-9.08,tz:'Europe/Lisbon'},
-  {n:'Hossegor',s:'Hossegor',lat:43.66,lon:-1.45,tz:'Europe/Paris'},
-  {n:'North Shore, Oahu',s:'Oahu',lat:21.66,lon:-158.05,tz:'Pacific/Honolulu'},
-  {n:'Jeffreys Bay',s:'J-Bay',lat:-34.05,lon:24.93,tz:'Africa/Johannesburg'},
-  {n:'Bells Beach',s:'Bells',lat:-38.37,lon:144.28,tz:'Australia/Melbourne'}];
-let PL=0;try{PL=Math.min(PLACES.length-1,+localStorage.getItem('place')||0)}catch(e){}
-const N8=['N','NE','E','SE','S','SW','W','NW'];
-let fmtT,fmtD;
-function setTZ(tz){fmtT=new Intl.DateTimeFormat('en-GB',{timeZone:tz,hour:'2-digit',minute:'2-digit',hour12:false});
-  fmtD=new Intl.DateTimeFormat('en-GB',{timeZone:tz,weekday:'short'})}
-let FC=null;   // {t0, wave[], period[], wind[], wdir[], sun:[[rise,set],...]}, hour i at t0 + i*3600
-const cached=i=>{try{return JSON.parse(localStorage.getItem('fc'+i))}catch(e){return null}};
-let loadN=0;
-async function load(){const my=++loadN,P=PLACES[PL];try{
-  const URL_M=`https://marine-api.open-meteo.com/v1/marine?latitude=${P.lat}&longitude=${P.lon}&hourly=wave_height,wave_period&timeformat=unixtime&forecast_days=5`;
-  const URL_W=`https://api.open-meteo.com/v1/forecast?latitude=${P.lat}&longitude=${P.lon}&hourly=wind_speed_10m,wind_direction_10m&daily=sunrise,sunset&wind_speed_unit=kn&timeformat=unixtime&timezone=auto&forecast_days=5`;
-  const [m,w]=await Promise.all([fetch(URL_M).then(r=>r.json()),fetch(URL_W).then(r=>r.json())]);
-  if(my!=loadN)return;   // the place changed meanwhile
-  const t0=Math.max(m.hourly.time[0],w.hourly.time[0]),im=m.hourly.time.indexOf(t0),iw=w.hourly.time.indexOf(t0);
-  const n=Math.min(m.hourly.time.length-im,w.hourly.time.length-iw);
-  FC={t0,wave:m.hourly.wave_height.slice(im,im+n),period:m.hourly.wave_period.slice(im,im+n),
-      wind:w.hourly.wind_speed_10m.slice(iw,iw+n),wdir:w.hourly.wind_direction_10m.slice(iw,iw+n),
-      sun:w.daily.sunrise.map((r,i)=>[r,w.daily.sunset[i]])};
-  try{localStorage.setItem('fc'+PL,JSON.stringify(FC))}catch(e){}
-  draw()}catch(e){}}
-setInterval(load,30*60e3);
-
-// pick a place: its name, coordinates, time zone, the last forecast kept for it, then a fresh one
-function setPlace(i){PL=i;const P=PLACES[i];try{localStorage.setItem('place',i)}catch(e){}
-  setTZ(P.tz);FC=cached(i);
-  $('place').textContent=P.n;$('seaName').textContent=P.s;
-  $('coord').textContent=`${Math.abs(P.lat).toFixed(2)}° ${P.lat<0?'S':'N'}  ${Math.abs(P.lon).toFixed(2)}° ${P.lon<0?'W':'E'}`;
-  const w=$('place').getComputedTextLength(),x0=400-(w+40)/2;$('pin').setAttribute('x',x0);$('place').setAttribute('x',x0+40);
-  hour=0;draw();load()}
-// the list: 8 rows inside the ring, the place shown now lit
-function showList(on){document.querySelector('svg').classList.toggle('places',on);if(!on)return;
-  const g=$('rows');g.innerHTML='';
-  PLACES.forEach((P,i)=>{const y=168+i*60,r=el('g',{style:'cursor:pointer'},g);
-    el('rect',{x:160,y,width:480,height:52,rx:26,fill:i==PL?'#c5a16a':'#1b2b33','fill-opacity':i==PL?.35:.55,
-      stroke:i==PL?'#d8bd8c':'none','stroke-width':2},r);
-    el('text',{x:400,y:y+36,'text-anchor':'middle',class:i==PL?'t':'l','font-size':28},r).textContent=P.n;
-    r.addEventListener('click',e=>{e.stopPropagation();if(swiped)return;showList(false);if(i!=PL)setPlace(i)})})}
-$('placeTap').addEventListener('click',()=>{if(!swiped)showList(true)});
-$('lstBg').addEventListener('click',()=>{if(!swiped)showList(false)});
-setInterval(()=>draw(),60e3);   // the hour rolls on
-let hour=0,running=true,live=false;
-const num=(v,d)=>v==null||isNaN(v)?'--':(+v).toFixed(d);
-
-function draw(){
-  const now=Date.now()/1000,t=Math.floor(now/3600)*3600+hour*3600,i=FC?Math.round((t-FC.t0)/3600):-1;
-  const ok=FC&&i>=0&&i<FC.wave.length,f=ok?{wave:FC.wave[i],period:FC.period[i],wind:FC.wind[i],wdir:FC.wdir[i]}:{};
-  $('wSpd').textContent=num(f.wind,0);
-  const d=f.wdir==null?null:Math.round(f.wdir)%360;
-  $('wDir').textContent=d==null?'--':`${N8[Math.round(d/45)%8]} (${String(d).padStart(3,'0')}°)`;
-  $('vH').textContent=num(f.wave,1);$('vP').textContent=num(f.period,0);
-  $('needle').setAttribute('opacity',d==null?0:1);$('wedgeP').setAttribute('opacity',d==null?0:1);
-  if(d!=null){$('needle').setAttribute('transform',`rotate(${d})`);$('wedgeP').setAttribute('d',wedge(d-10,d+10,352,396))}
-  if(f.wave!=null)amp=5+Math.min(4,f.wave)*5;if(f.period)per=f.period;
-  // the day bar: that day's sunrise .. sunset, the dot at the time shown
-  const ts=hour?t:now,sun=FC&&FC.sun.reduce((a,s)=>Math.abs((s[0]+s[1])/2-ts)<Math.abs((a[0]+a[1])/2-ts)?s:a);
-  if(sun){const[r,s]=sun,k=Math.max(0,Math.min(1,(ts-r)/(s-r)));
-    $('rise').textContent=fmtT.format(r*1000);$('set').textContent=fmtT.format(s*1000);
-    $('dot').setAttribute('cx',272+256*k);$('dot').setAttribute('opacity',ts<r||ts>s?.45:1)}
-  $('when').textContent=hour?`${fmtD.format(t*1000).toUpperCase()} ${fmtT.format(t*1000).slice(0,2)}:00`:'NOW';
-  $('s2').setAttribute('opacity',running?1:.55);
+// ---------- forecast page: one day, midnight to midnight in the clock's zone ----------
+let day=0;
+const X0=110,XW=580,DAYS=7;
+function dayBounds(off){const n=new Date();return[new Date(n.getFullYear(),n.getMonth(),n.getDate()+off)/1000,new Date(n.getFullYear(),n.getMonth(),n.getDate()+off+1)/1000]}
+function drawForecast(){
+  const L=loc(actId),c=FC[actId],[d0,d1]=dayBounds(day),xt=t=>X0+XW*(t-d0)/(d1-d0),g=$('fc');
+  $('fName').textContent=L.n;centre('fPin','fName',20);
+  $('fPin').setAttribute('y',120);
+  $('fDate').textContent=day==0?'TODAY':day==1?'TOMORROW':dstr(new Date(d0*1000));
+  $('fPrev').setAttribute('display',day>0?'':'none');$('fNext').setAttribute('display',day<DAYS-1?'':'none');
+  g.innerHTML='';
+  if(!c){el('text',{x:400,y:400,class:'m','font-size':22},g,'no forecast yet');return}
+  // the same scales every day: from the whole forecast
+  const all=Object.values(c.h),wMax=Math.max(30,Math.ceil(Math.max(...all.map(o=>ok(o.ws)?o.ws:0))/10)*10),
+        hMax=Math.max(2,Math.ceil(Math.max(...all.map(o=>ok(o.wh)?o.wh:0))));
+  // no background: the past is dimmed in the lines and arrows themselves
+  const T0=236,T1=622,now=Date.now()/1000,past=t=>day==0&&t<now-1800,op=t=>past(t)?.35:1;
+  const hrs=[];for(let t=d0;t<=d1;t+=3600)hrs.push([t,at(actId,t)]);
+  function chart(key,y0,y1,max,col,dig,unit,label){
+    el('line',{x1:X0,y1:y1,x2:X0+XW,y2:y1,stroke:'#2f434b','stroke-width':1.5},g);
+    el('text',{x:X0,y:y0-2,class:'m','font-size':15,'text-anchor':'start','letter-spacing':1.5},g,label);
+    const path=keep=>{let d='',pen=false;hrs.forEach(([t,o])=>{const v=o[key];if(!ok(v)||!keep(t)){pen=false;return}
+      d+=(pen?'L':'M')+xt(t).toFixed(1)+' '+(y1-(y1-y0)*Math.min(v,max)/max).toFixed(1);pen=true});return d};
+    let pk=null;hrs.forEach(([t,o])=>{const v=o[key];if(ok(v)&&!past(t)&&(!pk||v>pk[2]))pk=[xt(t),y1-(y1-y0)*Math.min(v,max)/max,v]});
+    const dAll=path(()=>true);if(!dAll)return;
+    el('path',{d:dAll,fill:'none',stroke:col,'stroke-width':4,'stroke-linejoin':'round',opacity:day==0?.35:1},g);
+    if(day==0)el('path',{d:path(t=>t>=now-3600),fill:'none',stroke:col,'stroke-width':4,'stroke-linejoin':'round'},g);
+    // today: a dot on the line at now, with its value; the peak too when it is clear of it
+    let nx=null;
+    if(day==0){const o=at(actId,now),v=o[key];if(ok(v)){nx=xt(now);const ny=y1-(y1-y0)*Math.min(v,max)/max;
+      el('circle',{cx:nx,cy:ny,r:7,fill:col,stroke:'#132229','stroke-width':2.5},g);
+      const lx=Math.min(nx+12,X0+XW-50);
+      el('text',{x:lx,y:ny-14,fill:'#ede4d3','font-size':22,'font-weight':700,'text-anchor':'start'},g,num(v,dig)+unit)}}
+    if(pk&&(nx==null||Math.abs(pk[0]-nx)>110))el('text',{x:pk[0],y:pk[1]-11,fill:col,'font-size':20,'font-weight':700},g,num(pk[2],dig)+unit)}
+  if(day==0){const xn=xt(now);
+    el('line',{x1:xn,y1:T0,x2:xn,y2:T1,stroke:'#c5a16a','stroke-width':2.5},g);
+    el('text',{x:xn,y:T1+20,class:'b','font-size':13,'font-weight':700,'letter-spacing':1.5},g,'NOW')}
+  chart('ws',262,350,wMax,'#c5a16a',0,' kt','WIND');
+  chart('wh',452,540,hMax,'#83a6b1',1,' m','WAVES');
+  for(let k=0;k<8;k++){const t=d0+(3*k+1)*3600,o=at(actId,t),x=X0+XW*(3*k+1.5)/24,gk=el('g',{opacity:op(t+5400)},g);
+    if(ok(o.wdir)){el('use',{href:'#arr',x:x-10,y:360,width:20,height:24,transform:`rotate(${o.wdir+180} ${x} 372)`},gk);
+      el('text',{x,y:404,class:'m','font-size':17},gk,cmp(o.wdir))}
+    if(ok(o.wd)){el('use',{href:'#arr',x:x-10,y:550,width:20,height:24,transform:`rotate(${o.wd+180} ${x} 562)`},gk);
+      el('text',{x,y:594,class:'m','font-size':17},gk,cmp(o.wd))}
+    if(ok(o.wp))el('text',{x,y:614,class:'m','font-size':15},gk,num(o.wp,0)+'s')}
+  [0,6,12,18,24].forEach(h=>el('text',{x:X0+XW*h/24,y:228,class:'m','font-size':17},g,String(h).padStart(2,'0')));
+  const air=hrs.map(([,o])=>o.air).filter(ok),sst=hrs.map(([,o])=>o.sst).filter(ok);
+  const tx=el('text',{x:400,y:694,'font-size':24},g);
+  el('tspan',{class:'m'},tx,'Air ');el('tspan',{class:'t'},tx,air.length?`${Math.round(Math.min(...air))}–${Math.round(Math.max(...air))}°`:'--');
+  el('tspan',{class:'m',dx:28},tx,'Water ');el('tspan',{class:'t'},tx,sst.length?`${Math.round(sst.reduce((a,b)=>a+b)/sst.length)}°`:'--');
 }
-// the clock page: the ring counts the seconds (5 s marks on the bold ticks), the time here (the Pi's own zone, Cary),
-// and the time at the sea
-let page=0,swiped=false;
-const CIRC=2*Math.PI*374;$('secArc').setAttribute('stroke-dasharray',`0 ${CIRC}`);
-for(let s=5;s<=60;s+=5){const big=s%15==0,[x,y]=pt(s*6,big?314:330);
-  el('text',{x,y:y+(big?40:24)*.36,'text-anchor':'middle',class:big?'t':'l','font-size':big?40:24},$('cardsC')).textContent=s}
-const fmtHere=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false});
-const fmtDate=new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric',month:'short'});
-function centreHere(){const w=$('hereName').getComputedTextLength(),x0=400-(w+40)/2;$('pinC').setAttribute('x',x0);$('hereName').setAttribute('x',x0+40)}
-function clock(){const d=new Date(),s=d.getSeconds()+d.getMilliseconds()/1000;
-  $('secNeedle').setAttribute('transform',`rotate(${s*6})`);
-  $('secArc').setAttribute('stroke-dasharray',`${CIRC*s/60} ${CIRC}`);
-  $('hereTime').textContent=fmtHere.format(d);
-  $('hereDate').textContent=fmtDate.format(d).replace(',','').toUpperCase();
-  $('seaTime').textContent=fmtT.format(d)}
-function flip(){showList(false);page^=1;document.querySelector('svg').classList.toggle('clock',!!page);if(page){centreHere();clock()}else draw()}
-// swipe anywhere (any direction, the touch panel may be turned) to change page; a swipe is not a tap on the sea.
-// Touch events and pointer events both feed it (whichever the browser sends first wins; one flip per touch).
-let p0=null;
-function down(x,y){p0=[x,y,Date.now()];swiped=false}
-function up(x,y){if(!p0)return;const d=Math.hypot(x-p0[0],y-p0[1]);
-  if(d>60&&Date.now()-p0[2]<1200){swiped=true;flip()}p0=null}
-addEventListener('touchstart',e=>{const t=e.changedTouches[0];down(t.clientX,t.clientY)},{passive:true});
-addEventListener('touchend',e=>{const t=e.changedTouches[0];up(t.clientX,t.clientY)},{passive:true});
-addEventListener('pointerdown',e=>{if(e.pointerType!='touch')down(e.clientX,e.clientY)});
-addEventListener('pointerup',e=>{if(e.pointerType!='touch')up(e.clientX,e.clientY)});
-// The machine follows the forecast for NOW at the place shown (the knob / arrow scrub only moves the screen):
-// height -> the shafts' phase (0..4 m = the full stroke), period -> the speed (the app keeps it to 3.5..9 s).
-// Sent only while it runs (a stopped machine never moves by itself); the tap that starts it carries them too.
-const HMAX=4,PMIN=3.5,PMAX=9;
-function nowWave(){const t=Math.floor(Date.now()/3600e3)*3600,i=FC?Math.round((t-FC.t0)/3600):-1;
-  if(!FC||i<0||i>=FC.wave.length||FC.wave[i]==null||!FC.period[i])return null;
-  return{h:+Math.min(HMAX,Math.max(0,FC.wave[i])).toFixed(1),s:+Math.min(PMAX,Math.max(PMIN,FC.period[i])).toFixed(1)}}
-let sentAt=0;
-function follow(r){const w=nowWave();if(!w||!running||Date.now()-sentAt<5000)return;
-  if(Math.abs(r.height-w.h)<.05&&Math.abs(r.period-w.s)<.05)return;
-  sentAt=Date.now();fetch(`/cmd?c=height&h=${w.h}&s=${w.s}`,{method:'POST'}).catch(()=>{})}
-$('seaTap').onclick=()=>{if(swiped)return;running=!running;draw();if(!live)return;
-  const w=nowWave();fetch('/cmd?c='+(running?'go':'stop')+(running&&w?`&h=${w.h}&s=${w.s}`:''),{method:'POST'}).catch(()=>{})};
 
-async function poll(){try{const r=await(await fetch('/state')).json();live=true;
-  running=['run','cal'].includes(r.A.mode)||['run','cal'].includes(r.B.mode);draw();follow(r)}catch(e){}}
-poll();setInterval(poll,1000);
-if(new URLSearchParams(location.search).has('demo'))setInterval(()=>{hour=(hour+1)%73;draw()},800);
-addEventListener('keydown',e=>{if(e.key=='ArrowUp'||e.key=='ArrowDown')return flip();if(e.key=='ArrowRight')hour=Math.min(72,hour+1);if(e.key=='ArrowLeft')hour=Math.max(0,hour-1);draw()});
-setPlace(PL);
-// ?rot=180 turns the whole page (the screen mounted upside down for testing); touches follow it by themselves
-{const r=new URLSearchParams(location.search).get('rot');if(r)document.querySelector('svg').style.transform=`rotate(${+r}deg)`}
-if(new URLSearchParams(location.search).has('clock'))flip();
-if(new URLSearchParams(location.search).has('list'))showList(true);
+// ---------- locations ----------
+let scroll=0;
+const ROW=66,LY=168;
+function drawList(){const g=$('rows');g.innerHTML='';
+  const maxS=Math.max(0,LOCS.length*ROW-(652-LY));scroll=Math.max(0,Math.min(maxS,scroll));
+  LOCS.forEach((L,i)=>{const y=LY+i*ROW-scroll,cur=L.id==actId;
+    el('rect',{x:175,y,width:450,height:56,rx:28,fill:cur?'#c5a16a':'#1d2f37','fill-opacity':cur?.3:.7,stroke:cur?'#d8bd8c':'none','stroke-width':2},g);
+    if(L.id==defId)el('use',{href:'#i-home',x:198,y:y+16,width:24,height:24},g);
+    el('text',{x:400,y:y+37,'text-anchor':'middle',class:cur?'t':'l','font-size':25},g,L.n);
+    if(cur)el('use',{href:'#i-check',x:580,y:y+16,width:24,height:24},g)})}
+
+// ---------- settings ----------
+const hdr=(y)=>y<150;   // the back arrow / title band
+const SROWS=[['Wi-Fi','wifi'],['Display','display'],['Night mode','nightset'],['Setup','setup']];
+function row(g,y,label,h=72){el('rect',{x:175,y,width:450,height:h,rx:h/2,fill:'#1d2f37','fill-opacity':.75},g);
+  el('text',{x:208,y:y+h/2+9,class:'l','font-size':26,'text-anchor':'start'},g,label)}
+function chev(g,y){el('path',{d:`M582 ${y-11} l10 11 l-10 11`,fill:'none',stroke:'#c5a16a','stroke-width':3.5,'stroke-linecap':'round','stroke-linejoin':'round'},g)}
+function drawSettings(){const g=$('sets');g.innerHTML='';const N=CFG.nightMode;
+  const val=[WIFI.ssid||({connected:'connected',connecting:'connecting…',disconnected:'not connected'}[WIFI.state]||'--'),
+             CFG.display.brightness+'%',N.automatic?`${N.startTime}–${N.endTime}`:'Off','phone'];
+  SROWS.forEach(([n],i)=>{const y=170+i*92;row(g,y,n);
+    el('text',{x:566,y:y+44,class:'m','font-size':20,'text-anchor':'end'},g,val[i]);chev(g,y+36)})}
+function drawWifi(){const st={connected:'Connected',connecting:'Connecting…',disconnected:'Not connected'}[WIFI.state]||'--';
+  $('wSsid').textContent=WIFI.ssid||'No network';$('wState').textContent=st;
+  $('wIp').textContent=WIFI.ip?'IP '+WIFI.ip:'';$('wSig').textContent=ok(WIFI.signal)?`signal ${WIFI.signal}%`:''}
+// display: 5..100 % on the arc from -135° to +135° (0 = up), steps of 5
+const AR=290,A0=-135,A1=135;
+const arcD=(a0,a1)=>{const[x0,y0]=pt(a0,AR),[x1,y1]=pt(a1,AR);return`M${400+x0} ${400+y0}A${AR} ${AR} 0 ${a1-a0>180?1:0} 1 ${400+x1} ${400+y1}`};
+let dv=null;   // the value while dragging
+function drawDisplay(){const v=dv??CFG.display.brightness,a=A0+(A1-A0)*(v-5)/95,g=$('dArc');g.innerHTML='';
+  el('path',{d:arcD(A0,A1),fill:'none',stroke:'#22343c','stroke-width':22,'stroke-linecap':'round'},g);
+  el('path',{d:arcD(A0,Math.max(A0+.5,a)),fill:'none',stroke:'#c5a16a','stroke-width':22,'stroke-linecap':'round'},g);
+  const[x,y]=pt(a,AR);el('circle',{cx:400+x,cy:400+y,r:20,fill:'#ede4d3',stroke:'#c5a16a','stroke-width':4},g);
+  $('dVal').textContent=v+'%'}
+const arcVal=(x,y)=>{let a=Math.atan2(x-400,-(y-400))*180/Math.PI;a=Math.max(A0,Math.min(A1,a));
+  return Math.max(5,Math.min(100,5+Math.round((a-A0)/(A1-A0)*19)*5))};
+function setBright(v){v=Math.max(5,Math.min(100,v));push({display:{brightness:v}})}
+// night mode
+let nbTimer=null;
+function drawNightSet(){const g=$('nsRows');g.innerHTML='';const N=CFG.nightMode,on=N.automatic;
+  row(g,160,'Automatic',66);
+  el('rect',{x:536,y:177,width:66,height:32,rx:16,fill:on?'#c5a16a':'#2f434b'},g);
+  el('circle',{cx:on?586:552,cy:193,r:13,fill:'#ede4d3'},g);
+  [['Start',N.startTime,240],['End',N.endTime,320]].forEach(([n,t,y])=>{const r=el('g',{opacity:on?1:.5},g);row(r,y,n,66);
+    el('text',{x:566,y:y+43,class:'t','font-size':28,'text-anchor':'end'},r,t);chev(r,y+33)});
+  row(g,400,'Brightness',66);
+  [[456,'−'],[590,'+']].forEach(([cx,t])=>{el('circle',{cx,cy:433,r:22,fill:'#132229',stroke:'#c5a16a','stroke-width':2},g);
+    el('text',{x:cx,y:442,class:'t','font-size':26,'text-anchor':'middle'},g,t)});
+  el('text',{x:523,y:443,class:'t','font-size':26,'text-anchor':'middle'},g,N.brightness+'%');
+  // preview: red on black, as dim as it will be
+  el('rect',{x:280,y:492,width:240,height:116,rx:22,fill:'#000',stroke:'#2f434b','stroke-width':2},g);
+  el('text',{x:400,y:572,'font-size':62,'font-weight':600,fill:'#a52a24',opacity:.25+.75*N.brightness/30,'text-anchor':'middle'},g,fT.format(new Date()))}
+function nightBright(d){const b=Math.max(1,Math.min(30,CFG.nightMode.brightness+d));push({nightMode:{brightness:b}});
+  bl('pct='+b);clearTimeout(nbTimer);nbTimer=setTimeout(()=>{blMode=null;blFor(S.dataset.p)},2500)}
+// time picker: 00..23 and 00..55 (5 min), scrolled by dragging
+let pk={which:'startTime',h:22,m:0,dh:0,dm:0};
+const IH=76;
+function openPicker(which){const[t,m]=CFG.nightMode[which].split(':').map(Number);pk={which,h:t,m:Math.round(m/5)%12,dh:0,dm:0};
+  $('pkTitle').textContent=which=='startTime'?'START TIME':'END TIME';go('picker')}
+function drawPicker(){const g=$('pkCols');g.innerHTML='';
+  [[pk.h-pk.dh,24,330,i=>String(i).padStart(2,'0')],[pk.m-pk.dm,12,470,i=>String(i*5).padStart(2,'0')]].forEach(([v,n,x,f])=>{
+    const base=Math.round(v);for(let k=-3;k<=3;k++){const i=base+k,dy=(i-v)*IH,y=398+dy;if(y<180||y>630)continue;
+      const d=Math.abs(dy)/IH;el('text',{x,y:y+18,class:'t','font-size':d<.5?56:40,opacity:Math.max(.12,1-d*.38),'text-anchor':'middle'},g,f(((i%n)+n)%n))}})}
+// setup: the QR to the phone page
+function setupUrl(){const host=WIFI.ip||location.hostname,port=location.port&&location.port!='80'?':'+location.port:'';return`http://${host}${port}/setup`}
+function drawSetup(){const u=setupUrl(),m=qr(u),n=m.length,q=4,sz=232/(n+2*q),g=$('qrG');g.innerHTML='';let d='';
+  m.forEach((r,y)=>r.forEach((v,x)=>{if(v)d+=`M${(284+(x+q)*sz).toFixed(2)} ${(174+(y+q)*sz).toFixed(2)}h${sz.toFixed(2)}v${sz.toFixed(2)}h${(-sz).toFixed(2)}z`}));
+  el('path',{d,fill:'#0b151a'},g);
+  $('sUrl').textContent=u.replace('http://','');
+  $('sNote').textContent=WIFI.state=='connected'?`on ${WIFI.ssid||'your network'}: the phone on the same Wi-Fi`:'not on Wi-Fi: the hotspot comes in the next step'}
+
+// ---------- QR code (byte mode, error level L, versions 1-5: up to 106 characters, one block) ----------
+function qr(text){
+  const bytes=[...new TextEncoder().encode(text)],DATA=[19,34,55,80,108],ECC=[7,10,15,20,26];
+  let v=1;while(v<5&&bytes.length+2>DATA[v-1])v++;
+  const n=17+4*v,M=[...Array(n)].map(()=>Array(n).fill(false)),F=[...Array(n)].map(()=>Array(n).fill(false));
+  const set=(x,y,d)=>{M[y][x]=d;F[y][x]=true};
+  for(let i=0;i<n;i++){set(6,i,i%2==0);set(i,6,i%2==0)}
+  for(const[cx,cy]of[[3,3],[n-4,3],[3,n-4]])for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){
+    const x=cx+dx,y=cy+dy,dist=Math.max(Math.abs(dx),Math.abs(dy));if(x>=0&&x<n&&y>=0&&y<n)set(x,y,dist!=2&&dist!=4)}
+  if(v>1)for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)set(n-7+dx,n-7+dy,Math.max(Math.abs(dx),Math.abs(dy))!=1);
+  const fmt=mask=>{const data=1<<3|mask;let r=data;for(let i=0;i<10;i++)r=(r<<1)^((r>>>9)*0x537);
+    const b=(data<<10|r)^0x5412,bit=i=>((b>>>i)&1)!=0;
+    for(let i=0;i<=5;i++)set(8,i,bit(i));set(8,7,bit(6));set(8,8,bit(7));set(7,8,bit(8));
+    for(let i=9;i<15;i++)set(14-i,8,bit(i));for(let i=0;i<8;i++)set(n-1-i,8,bit(i));
+    for(let i=8;i<15;i++)set(8,n-15+i,bit(i));set(8,n-8,true)};
+  fmt(0);
+  // the data: mode 0100, count, bytes, terminator, pad
+  const cap=DATA[v-1],bits=[];const put=(val,len)=>{for(let i=len-1;i>=0;i--)bits.push((val>>>i)&1)};
+  put(4,4);put(bytes.length,8);bytes.forEach(b=>put(b,8));put(0,Math.min(4,cap*8-bits.length));
+  while(bits.length%8)bits.push(0);
+  const cw=[];for(let i=0;i<bits.length;i+=8)cw.push(parseInt(bits.slice(i,i+8).join(''),2));
+  for(let p=0xEC;cw.length<cap;p^=0xEC^0x11)cw.push(p);
+  // Reed-Solomon over GF(256), 0x11D
+  const mul=(x,y)=>{let z=0;for(let i=7;i>=0;i--){z=(z<<1)^((z>>>7)*0x11D);z^=((y>>>i)&1)*x}return z};
+  const deg=ECC[v-1],dv=Array(deg).fill(0);dv[deg-1]=1;let root=1;
+  for(let i=0;i<deg;i++){for(let j=0;j<deg;j++){dv[j]=mul(dv[j],root);if(j+1<deg)dv[j]^=dv[j+1]}root=mul(root,2)}
+  const rem=Array(deg).fill(0);for(const b of cw){const f=b^rem.shift();rem.push(0);dv.forEach((c,i)=>rem[i]^=mul(c,f))}
+  const all=cw.concat(rem);
+  let i=0;
+  for(let right=n-1;right>=1;right-=2){if(right==6)right=5;
+    for(let vert=0;vert<n;vert++)for(let j=0;j<2;j++){const x=right-j,up=((right+1)&2)==0,y=up?n-1-vert:vert;
+      if(!F[y][x]&&i<all.length*8){M[y][x]=((all[i>>>3]>>>(7-(i&7)))&1)!=0;i++}}}
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(!F[y][x]&&(x+y)%2==0)M[y][x]=!M[y][x];   // mask 0
+  return M}
+
+// ---------- pages and touch ----------
+let lastIn=Date.now(),setupFrom='settings';
+function go(p){const from=S.dataset.p;S.dataset.p=p;lastIn=Date.now();
+  if(p=='clock'){actId=defId;day=0;scroll=0}
+  if(p=='forecast'){load(actId);drawForecast()}
+  if(p=='list')drawList();
+  if(p=='setup'&&from!='setup')setupFrom=['list','wifi','settings'].includes(from)?from:'settings';
+  if(['settings','wifi','setup'].includes(p))getWifi();
+  blFor(p);redraw()}
+function redraw(){const p=S.dataset.p;
+  ({clock:drawClock,forecast:drawForecast,list:drawList,settings:drawSettings,wifi:drawWifi,display:drawDisplay,
+    nightset:drawNightSet,picker:drawPicker,setup:drawSetup}[p]||(()=>{}))()}
+setInterval(()=>{redraw();load(defId)},60e3);
+setInterval(()=>{if(!['clock','night'].includes(S.dataset.p)&&Date.now()-lastIn>60e3)go('clock')},1000);
+setInterval(pull,3000);
+setInterval(()=>{if(['settings','wifi','setup'].includes(S.dataset.p))getWifi()},10e3);
+// night mode by the clock: once at the start time, once at the end time (a tap in between holds until the next one)
+let lastMin=null;
+setInterval(()=>{const d=new Date(),m=d.getHours()*60+d.getMinutes(),N=CFG.nightMode;
+  if(lastMin!=null&&m!=lastMin&&N.automatic){
+    const hit=t=>{const[h,mm]=t.split(':').map(Number),x=h*60+mm;return lastMin<m?x>lastMin&&x<=m:x>lastMin||x<=m};
+    if(hit(N.startTime)&&S.dataset.p!='night')go('night');else if(hit(N.endTime)&&S.dataset.p=='night')go('clock')}
+  lastMin=m},5000);
+
+const near=(x,y,cx,cy,r)=>Math.hypot(x-cx,y-cy)<r;
+function tap(x,y){const p=S.dataset.p;
+  if(p=='clock')return go(y<448?'night':'forecast');
+  if(p=='night')return go('clock');
+  if(p=='forecast'){
+    if(y>110&&y<158&&x>180&&x<620)return go('list');
+    if(y>160&&y<212&&x>200&&x<330&&day>0){day--;return drawForecast()}
+    if(y>160&&y<212&&x>470&&x<600&&day<DAYS-1){day++;return drawForecast()}
+    return go('clock')}
+  if(p=='list'){
+    if(y<150)return go('forecast');
+    if(y>660&&y<726&&x>250&&x<550)return go('setup');
+    if(x>175&&x<625&&y>=150&&y<652){const i=Math.floor((y-LY+scroll)/ROW);
+      if(i>=0&&i<LOCS.length&&(y-LY+scroll)%ROW<56){actId=LOCS[i].id;day=0;go('forecast')}}
+    return}
+  if(p=='settings'){if(hdr(y))return go('clock');
+    const i=Math.floor((y-170)/92);if(i>=0&&i<SROWS.length&&(y-170)%92<72&&x>175&&x<625)go(SROWS[i][1]);return}
+  if(p=='wifi'){if(hdr(y))return go('settings');if(y>485&&y<560&&x>245&&x<555)go('setup');return}
+  if(p=='display'){if(hdr(y)&&x<300)return go('settings');
+    if(near(x,y,320,545,46))setBright(CFG.display.brightness-5);if(near(x,y,480,545,46))setBright(CFG.display.brightness+5);return}
+  if(p=='nightset'){if(hdr(y))return go('settings');const N=CFG.nightMode;
+    if(y>160&&y<226)return push({nightMode:{automatic:!N.automatic}});
+    if(y>240&&y<306)return openPicker('startTime');if(y>320&&y<386)return openPicker('endTime');
+    if(near(x,y,456,433,34))return nightBright(-1);if(near(x,y,590,433,34))return nightBright(1);return}
+  if(p=='picker'){if(hdr(y))return go('nightset');
+    if(y>640&&y<715&&x>290&&x<510){const t=`${String(((pk.h%24)+24)%24).padStart(2,'0')}:${String((((pk.m%12)+12)%12)*5).padStart(2,'0')}`;
+      push({nightMode:{[pk.which]:t}});go('nightset')}return}
+  if(p=='setup'){if(hdr(y))go(setupFrom);return}}
+const BACKS={settings:'clock',wifi:'settings',display:'settings',nightset:'settings',setup:null,picker:'nightset'};
+function swipe(dx){const p=S.dataset.p;if(p=='clock'&&dx<0)return go('settings');
+  if(dx>0&&p in BACKS)go(BACKS[p]||setupFrom)}
+
+// touch and pointer both feed it (whichever comes first wins); a swipe is never a tap; drags: the list, the arc, the picker
+let p0=null,sc0=0,dragged=false,drag=null;
+const toSvg=(x,y)=>{const r=S.getBoundingClientRect();return[(x-r.left)*800/r.width,(y-r.top)*800/r.height]};
+function down(x,y){p0=[x,y,Date.now()];sc0=scroll;dragged=false;drag=null;lastIn=Date.now();const[sx,sy]=toSvg(x,y),p=S.dataset.p;
+  if(p=='display'){const r=Math.hypot(sx-400,sy-400),a=Math.atan2(sx-400,-(sy-400))*180/Math.PI;
+    if(r>220&&r<360&&a>A0-12&&a<A1+12&&!(sy<150&&sx<300))drag='arc'}
+  if(p=='picker'&&sy>170&&sy<630)drag=sx<400?'h':'m'}
+function move(x,y){if(!p0)return;const dy=y-p0[1],k=800/S.getBoundingClientRect().height,[sx,sy]=toSvg(x,y),p=S.dataset.p;
+  if(p=='list'&&Math.abs(dy)>10){dragged=true;scroll=sc0-dy*k;drawList()}
+  if(drag=='arc'){dragged=true;const v=arcVal(sx,sy);if(v!=dv){dv=v;drawDisplay();bl('pct='+v)}}
+  if(drag=='h'||drag=='m'){if(Math.abs(dy)>6)dragged=true;if(drag=='h')pk.dh=dy*k/IH;else pk.dm=dy*k/IH;drawPicker()}}
+function up(x,y){if(!p0)return;const dx=x-p0[0],dy=y-p0[1],dt=Date.now()-p0[2];p0=null;lastIn=Date.now();
+  if(drag=='arc'){drag=null;if(dv!=null){const v=dv;dv=null;setBright(v)}else{const[sx,sy]=toSvg(x,y);setBright(arcVal(sx,sy))}return}
+  if(drag=='h'||drag=='m'){pk.h=Math.round(pk.h-pk.dh);pk.m=Math.round(pk.m-pk.dm);pk.dh=pk.dm=0;drawPicker();drag=null;if(dragged)return}
+  drag=null;if(dragged)return;
+  if(Math.abs(dx)>60&&Math.abs(dx)>1.5*Math.abs(dy)&&dt<1200)return swipe(dx);
+  if(Math.hypot(dx,dy)<20){const[sx,sy]=toSvg(x,y);tap(sx,sy)}}
+let viaTouch=false;
+addEventListener('touchstart',e=>{viaTouch=true;const t=e.changedTouches[0];down(t.clientX,t.clientY)},{passive:true});
+addEventListener('touchmove',e=>{const t=e.changedTouches[0];move(t.clientX,t.clientY)},{passive:true});
+addEventListener('touchend',e=>{const t=e.changedTouches[0];up(t.clientX,t.clientY)},{passive:true});
+addEventListener('pointerdown',e=>{if(e.pointerType!='touch'&&!viaTouch)down(e.clientX,e.clientY)});
+addEventListener('pointermove',e=>{if(e.pointerType!='touch'&&!viaTouch)move(e.clientX,e.clientY)});
+addEventListener('pointerup',e=>{if(e.pointerType!='touch'&&!viaTouch)up(e.clientX,e.clientY)});
+
+// start: the defaults now, the Pi's settings as soon as they come; test hooks
+{const q=new URLSearchParams(location.search);if(q.get('day'))day=+q.get('day');
+ cfgChanged();if(q.get('loc'))actId=q.get('loc');
+ if(actId!=defId)load(actId);
+ const p=q.get('page')||'clock';if(p=='picker')openPicker('startTime');else go(p);
+ pull();getWifi()}
 </script>
 </body>
 </html>
