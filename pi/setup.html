@@ -10,6 +10,7 @@
 @font-face{font-family:Inter;src:url(fonts/inter-latin-wght-normal.woff2) format("woff2");font-weight:100 900}
 :root{--bg:#132229;--card:#1b2d35;--line:#2a3f48;--ink:#ede4d3;--soft:#d9cfbd;--mute:#84999f;--brass:#c5a16a;--bad:#d77a6a}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Inter,system-ui,sans-serif;padding:20px 16px 60px}
 h1{font-size:24px;margin:4px 0 2px}
 .sub{color:var(--mute);margin:0 0 18px;font-size:14px}
@@ -57,12 +58,13 @@ button.icon.on{color:var(--brass)}
 
 <details id="dWifi"><summary><b>Wi-Fi</b><span id="sWifi">…</span></summary><div class="in">
   <div class="row"><div class="grow"><div class="val" id="wName">--</div><div class="mute" id="wInfo"></div></div></div>
-  <label>Join a network</label>
+  <label id="pick">Join a network</label>
   <div id="nets" class="mute">looking…</div>
   <div id="join" hidden>
+    <input id="jName" type="text" placeholder="Network name" autocomplete="off" hidden style="margin-top:10px">
     <label id="jLbl">Password</label>
     <input id="jPw" type="password" autocomplete="off">
-    <div style="display:flex;gap:10px;margin-top:10px"><button class="solid" id="jGo">Connect</button><button id="jCancel">Cancel</button></div>
+    <div style="display:flex;gap:10px;margin-top:10px"><button class="solid" id="jGo">Connect</button><button id="jCancel">‹ All networks</button></div>
   </div>
   <div class="msg" id="wMsg"></div>
 </div></details>
@@ -160,20 +162,26 @@ async function add(p){const m=$('lMsg');m.className='msg';m.textContent=`checkin
   m.textContent=`${p.name} added.`;$('q').value='';$('results').innerHTML=''}
 
 // ---- wi-fi ----
-let joinSsid=null;
+let joinSsid=null,opened=false;
 async function wifi(){try{const w=await (await fetch('/wifi')).json();
-  const st={connected:'Connected',connecting:'Connecting…',disconnected:'Not connected'}[w.state]||w.state;
+  const st={connected:'Connected',connecting:'Connecting…',disconnected:'Not connected',hotspot:'On the clock’s setup hotspot'}[w.state]||w.state;
+  const H=w.hotspot||{};if(H.msg&&!H.busy){$('wMsg').className=/could not/.test(H.msg)?'msg bad':'msg';$('wMsg').textContent=H.msg}
+  if(w.state=='hotspot'&&!opened){opened=true;$('dWifi').open=true}
   $('sWifi').textContent=w.ssid||st;$('wName').textContent=w.ssid||'No network';
   $('wInfo').textContent=[st,w.ip&&('IP '+w.ip),w.signal!=null&&`signal ${w.signal}%`].filter(Boolean).join(' · ')}catch(e){}}
 async function scan(){try{const N=await (await fetch('/wifi/scan')).json();
-  $('nets').innerHTML=N.length?N.map((n,i)=>`<div class="res" data-i="${i}"><b>${esc(n.ssid)}</b> <span class="mute">${n.signal}%${n.secure?' · 🔒':''}</span></div>`).join(''):'none seen';
-  $('nets').onclick=e=>{const d=e.target.closest('.res');if(!d)return;const n=N[+d.dataset.i];joinSsid=n.ssid;
-    $('join').hidden=false;$('jLbl').textContent=n.secure?`Password for ${n.ssid}`:`${n.ssid} (open)`;$('jPw').hidden=!n.secure;$('jPw').value='';$('jPw').focus()}}
+  $('nets').innerHTML=(N.length?N.map((n,i)=>`<div class="res" data-i="${i}">${esc(n.ssid)}</div>`).join(''):'')+'<div class="res mute" data-i="-1">Other network…</div>';
+  $('nets').onclick=e=>{const d=e.target.closest('.res');if(!d)return;const i=+d.dataset.i;$('join').hidden=false;$('nets').hidden=true;$('pick').hidden=true;$('jPw').value='';
+    if(i<0){joinSsid=null;$('jName').hidden=false;$('jName').value='';$('jLbl').textContent='Password (empty if open)';$('jPw').hidden=false;$('jName').focus();return}
+    const n=N[i];joinSsid=n.ssid;$('jName').hidden=true;
+    $('jLbl').textContent=n.secure?`Password for ${n.ssid}`:`${n.ssid} (open)`;$('jPw').hidden=!n.secure;$('jPw').focus()}}
   catch(e){$('nets').textContent='could not look'}}
-$('jCancel').onclick=()=>{$('join').hidden=true;joinSsid=null};
-$('jGo').onclick=async()=>{const m=$('wMsg');m.className='msg';m.textContent=`joining ${joinSsid}… (the phone may lose the clock if the network changes)`;
+$('jCancel').onclick=()=>{$('join').hidden=true;$('nets').hidden=false;$('pick').hidden=false;joinSsid=null};
+$('jGo').onclick=async()=>{if(!$('jName').hidden)joinSsid=$('jName').value.trim();if(!joinSsid)return;const m=$('wMsg');m.className='msg';m.textContent=`joining ${joinSsid}… (the phone may lose the clock if the network changes)`;
   try{const r=await (await fetch('/wifi',{method:'POST',body:JSON.stringify({ssid:joinSsid,password:$('jPw').value})})).json();
-    m.className=r.ok?'msg':'msg bad';m.textContent=r.ok?`Joined ${joinSsid}.`:`Could not join: ${r.msg}`;if(r.ok){$('join').hidden=true;wifi()}}
+    if(r.ok===null){m.className='msg';$('jCancel').onclick();
+      m.textContent=`The clock is leaving its hotspot to join ${joinSsid}. Your phone goes back to its own Wi-Fi. If the password was wrong, the hotspot comes back in about a minute: join "Sea Clock" again and open this page to see why.`;return}
+    m.className=r.ok?'msg':'msg bad';m.textContent=r.ok?`Joined ${joinSsid}.`:`Could not join: ${r.msg}`;if(r.ok){$('jCancel').onclick();wifi()}}
   catch(e){m.className='msg bad';m.textContent='no answer from the clock (it may have moved to the new network)'}};
 $('dWifi').addEventListener('toggle',e=>{if(e.target.open)scan()});
 

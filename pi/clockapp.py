@@ -7,6 +7,7 @@ Serves the round screen's page, the phone setup page and the shared settings on 
   /config          GET: all settings (JSON); POST: a part of them, merged and saved (config.json)
   /backlight       POST ?mode=day|night: the screen at that mode's brightness; ?pct=N: a preview
   /wifi            GET: network, state, address;  /wifi/scan: networks seen;  POST /wifi {ssid, password}: join
+  /hotspot         POST ?on=1[&min=5]: the "Sea Clock" setup hotspot (10.42.0.1);  ?on=0: off, back on the Wi-Fi
   /state           a small JSON heartbeat: kiosk.sh waits for it at boot
 Both the round page and the phone use the same config.json, so a change on one shows on the other.
 Wi-Fi passwords are never in config.json: NetworkManager keeps them.
@@ -14,6 +15,7 @@ Run:  python3 clockapp.py   (started at boot by crontab @reboot: install.sh)
 """
 import copy
 import glob
+import html
 import json
 import os
 import signal
@@ -21,6 +23,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = int(os.environ.get("PORT", 8080))   # 8080 on the Pi; PORT=... to test elsewhere
@@ -133,7 +136,10 @@ def split_t(line):
 
 
 def wifi_state():
-    st = {"ssid": None, "state": "disconnected", "ip": None, "signal": None}
+    st = {"ssid": None, "state": "disconnected", "ip": None, "signal": None, "hotspot": hot_state()}
+    if HOT["on"]:
+        st.update(state="hotspot", ip=HS_IP)
+        return st
     _, out = nm("-t", "-f", "DEVICE,TYPE,STATE", "dev")
     for line in out.splitlines():
         f = split_t(line)
@@ -153,14 +159,248 @@ def wifi_state():
     return st
 
 
-def wifi_scan():
-    _, out = nm("-t", "-f", "SSID,SIGNAL,SECURITY", "dev", "wifi", "list")
+SCAN = {"list": []}
+
+
+def wifi_scan(rescan=False):
+    """The networks seen. In hotspot mode the radio is busy: the list from just before it started."""
+    if HOT["on"]:
+        return SCAN["list"]
+    out = ""
+    for attempt in range(3 if rescan else 1):     # a rescan right after another is refused: try again, then as is
+        rc, out = nm("-t", "-f", "SSID,SIGNAL,SECURITY", "dev", "wifi", "list", "--rescan",
+                     "yes" if rescan and attempt < 2 else "auto", timeout=20)
+        if rc == 0 and out.strip():
+            break
+        time.sleep(3)
     seen = {}
     for line in out.splitlines():
         f = split_t(line)
-        if len(f) >= 3 and f[0] and (f[0] not in seen or int(f[1] or 0) > seen[f[0]]["signal"]):
+        if len(f) >= 3 and f[0] and f[0] != HS_SSID and (f[0] not in seen or int(f[1] or 0) > seen[f[0]]["signal"]):
             seen[f[0]] = {"ssid": f[0], "signal": int(f[1] or 0), "secure": bool(f[2] and f[2] != "--")}
-    return sorted(seen.values(), key=lambda n: -n["signal"])
+    if seen or not SCAN["list"]:                  # keep the last good list rather than an empty one
+        SCAN["list"] = sorted(seen.values(), key=lambda n: -n["signal"])
+    return SCAN["list"]
+
+
+# ---- the setup hotspot: "Sea Clock", open (no password, Amir 2026-12-01: short-lived), the clock at 10.42.0.1 ----
+# Started from the clock's Setup page (5 min, kept alive while a phone has the setup page open), or by itself at
+# boot when no Wi-Fi network was ever saved (then it stays until one is). Joining a network ends it.
+HS_NAME, HS_SSID, HS_IP, HS_MIN = "seaclock-hotspot", "Sea Clock", "10.42.0.1", 5
+HOT = {"on": False, "until": None, "pw": None, "prev": None, "msg": "", "busy": False, "starting": False,
+       "auto": False, "phone": 0}
+
+
+def wifi_dev():
+    _, out = nm("-t", "-f", "DEVICE,TYPE", "dev")
+    for line in out.splitlines():
+        f = split_t(line)
+        if len(f) >= 2 and f[1] == "wifi":
+            return f[0]
+    return "wlan0"
+
+
+def saved_wifi():
+    _, out = nm("-t", "-f", "NAME,TYPE", "con", "show")
+    return [f[0] for f in map(split_t, out.splitlines()) if len(f) >= 2 and f[1] == "802-11-wireless" and f[0] != HS_NAME]
+
+
+def active_wifi():
+    _, out = nm("-t", "-f", "NAME,TYPE", "con", "show", "--active")
+    for f in map(split_t, out.splitlines()):
+        if len(f) >= 2 and f[1] == "802-11-wireless" and f[0] != HS_NAME:
+            return f[0]
+    return None
+
+
+def hot_state():
+    left = round(HOT["until"] - time.time()) if HOT["on"] and HOT["until"] else None
+    return {"on": HOT["on"], "ssid": HS_SSID, "password": HOT["pw"] if HOT["on"] else None, "ip": HS_IP,
+            "left": left, "msg": HOT["msg"], "busy": HOT["busy"], "starting": HOT["starting"], "auto": HOT["auto"]}
+
+
+HSLOCK = threading.Lock()
+
+
+def hotspot_on(minutes=HS_MIN, auto=False):
+    """minutes None: no time limit (no known network in reach). One at a time: a second tap waits."""
+    with HSLOCK:
+        HOT["starting"] = True
+        HOT["auto"] = auto
+        try:
+            return _hotspot_on(minutes)
+        finally:
+            HOT["starting"] = False
+
+
+def _hotspot_on(minutes):
+    if HOT["on"]:
+        HOT["until"] = time.time() + minutes * 60 if minutes else None
+        return True, ""
+    wifi_scan(rescan=True)                       # the list for the phone, before the radio turns into a hotspot
+    HOT["prev"] = active_wifi()
+    HOT["prev_ssid"] = wifi_state()["ssid"] or HOT.get("prev_ssid")
+    dev = wifi_dev()
+    nm("con", "delete", HS_NAME)
+    nm("con", "add", "type", "wifi", "ifname", dev, "con-name", HS_NAME, "autoconnect", "no", "ssid", HS_SSID,
+       "802-11-wireless.mode", "ap", "802-11-wireless.band", "bg", "ipv4.method", "shared", "ipv6.method", "ignore")
+    rc, out = nm("con", "up", HS_NAME, timeout=30)
+    if rc != 0:
+        nm("con", "delete", HS_NAME)
+        back_on_wifi()
+        HOT["msg"] = "hotspot failed: " + out.strip()[-200:]
+        return False, HOT["msg"]
+    HOT.update(on=True, pw=None, until=time.time() + minutes * 60 if minutes else None, msg="")
+    print("hotspot on", flush=True)
+    return True, ""
+
+
+def back_on_wifi():
+    if HOT["prev"]:
+        rc, _ = nm("con", "up", HOT["prev"], timeout=30)
+        if rc == 0:
+            return
+    nm("dev", "connect", wifi_dev(), timeout=30)   # any saved network in reach
+
+
+def hotspot_off(rejoin=True):
+    nm("con", "down", HS_NAME, timeout=15)
+    nm("con", "delete", HS_NAME)
+    HOT.update(on=False, until=None, pw=None)
+    if not HOT["busy"]:
+        HOT["auto"] = False
+    print("hotspot off", flush=True)
+    if rejoin:
+        back_on_wifi()
+
+
+def on_ssid(ssid, wait=12):
+    """Is the clock on that network now? (nmcli's own answer is not trusted: it can fail on a side step, e.g. a
+    profile it may not change, after the clock has joined.)"""
+    for _ in range(wait):
+        st = wifi_state()
+        if st["state"] == "connected" and st["ssid"] == ssid:
+            return True
+        time.sleep(1)
+    return False
+
+
+def connect(ssid, pw):
+    """Its own profile "seaclock-<ssid>" (a profile made elsewhere, e.g. by netplan, is never changed); a wrong
+    password leaves nothing behind."""
+    name = "seaclock-" + ssid
+    nm("con", "delete", name)
+    sec = ["wifi-sec.key-mgmt", "wpa-psk", "wifi-sec.psk", pw] if pw else []
+    nm("con", "add", "type", "wifi", "ifname", wifi_dev(), "con-name", name, "ssid", ssid,
+       "connection.autoconnect", "yes", *sec)
+    rc, out = nm("con", "up", name, timeout=45)
+    ok = on_ssid(ssid)
+    if not ok:
+        nm("con", "delete", name)
+        back_on_wifi() if not HOT["on"] and not HOT["busy"] else None
+    return ok, ("" if ok else out.strip()[-300:] or "no answer from the network")
+
+
+def join(ssid, pw):
+    """Join a network. From the hotspot the radio must leave it first: done in the background (the phone loses
+    the clock meanwhile); on failure the hotspot comes back with the reason, for the phone to show."""
+    if not HOT["on"]:
+        JOINING["ssid"] = ssid
+        try:
+            ok, out = connect(ssid, pw)
+        finally:
+            JOINING["ssid"] = None
+        joined(ssid) if ok else failed(ssid)
+        return ok, out
+
+    def run():
+        JOINING["ssid"] = ssid
+        HOT["busy"] = True
+        until, auto = HOT["until"], HOT["auto"]
+        hotspot_off(rejoin=False)
+        time.sleep(2)
+        nm("dev", "wifi", "rescan", timeout=15)
+        time.sleep(4)
+        ok, out = connect(ssid, pw)
+        HOT["busy"] = False
+        if ok:
+            joined(ssid)
+            HOT["auto"] = False
+            HOT["msg"] = f"joined {ssid}"
+        else:
+            hotspot_on(max(1, (until - time.time()) / 60) if until else None, auto=auto)
+            HOT["msg"] = f"could not join {ssid}: " + out[-200:]
+            failed(ssid)
+        JOINING["ssid"] = None
+    threading.Thread(target=run, daemon=True).start()
+    return None, f"joining {ssid}: the clock leaves the hotspot now"
+
+
+JOINED = {"ssid": None, "at": 0}       # the last network joined: the clock shows "Connected" for a moment
+FAILED = {"ssid": None, "at": 0}       # the last that failed: "Could not join"
+JOINING = {"ssid": None}               # joining now: the clock shows "Connecting" and takes no taps
+
+
+def failed(ssid):
+    FAILED.update(ssid=ssid, at=time.time())
+
+
+def joined(ssid):
+    JOINED.update(ssid=ssid, at=time.time())
+    with LOCK:
+        CFG["setup"]["configured"] = True
+        save()
+
+
+def known_ssids():
+    out = set()
+    for name in saved_wifi():
+        _, ssid = nm("-g", "802-11-wireless.ssid", "con", "show", name)
+        if ssid.strip():
+            out.add(ssid.strip())
+    return out
+
+
+def retry_known():
+    """The auto hotspot (no known network at boot): every few minutes, when no phone is on the setup page, look
+    whether a known network is back (the radio cannot search while it is a hotspot: off ~15 s, then on again)."""
+    known = known_ssids()
+    if not known:
+        return
+    HOT["busy"] = True
+    hotspot_off(rejoin=False)
+    time.sleep(2)
+    seen = {n["ssid"] for n in wifi_scan(rescan=True)}
+    HOT["busy"] = False
+    if seen & known:
+        rc, _ = nm("dev", "connect", wifi_dev(), timeout=40)
+        if rc == 0 and wifi_state()["state"] == "connected":
+            print("known network back: " + ", ".join(seen & known), flush=True)
+            HOT["auto"] = False
+            return
+    hotspot_on(None, auto=True)
+
+
+def boot_check(wait=90):
+    """At boot: no Wi-Fi within 90 s (none saved: at once) -> the setup hotspot, the clock opens its Setup page."""
+    t0 = time.time()
+    while saved_wifi() and time.time() - t0 < wait:
+        if wifi_state()["state"] == "connected":
+            return
+        time.sleep(5)
+    print("no Wi-Fi network in reach: setup hotspot", flush=True)
+    hotspot_on(None, auto=True)
+
+
+def hotspot_watch():
+    last = time.time()
+    while True:
+        time.sleep(3)
+        if HOT["on"] and HOT["until"] and time.time() > HOT["until"] and not HOT["busy"]:
+            hotspot_off()
+        if HOT["on"] and HOT["auto"] and not HOT["busy"] and time.time() - last > 240 and time.time() - HOT["phone"] > 120:
+            last = time.time()
+            retry_known()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -189,7 +429,15 @@ class Handler(BaseHTTPRequestHandler):
                 q[k] = v
         return q
 
+    def phone_seen(self):
+        """A phone (not the clock's own screen) talking to us keeps a timed hotspot alive."""
+        if HOT["on"] and self.client_address[0] not in ("127.0.0.1", "::1"):
+            HOT["phone"] = time.time()
+            if HOT["until"]:
+                HOT["until"] = max(HOT["until"], time.time() + HS_MIN * 60)
+
     def do_GET(self):
+        self.phone_seen()
         path = self.path.split("?")[0]
         if path in FILES:
             name, kind = FILES[path]
@@ -200,13 +448,17 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_error(404)
         elif path == "/config":
             with LOCK:
-                self.reply(CFG)
+                self.reply({**CFG, "joined": JOINED, "failed": FAILED, "joining": JOINING["ssid"]})
         elif path == "/wifi":
             self.reply(wifi_state())
         elif path == "/wifi/scan":
             self.reply(wifi_scan())
         elif path == "/state":
             self.reply({"ok": True, "up": round(time.time() - START)})
+        elif path == "/join":
+            q = urllib.parse.parse_qs(self.path.partition("?")[2])
+            self.reply(join_page(ssid=q["ssid"][0] if q.get("ssid") else None, other="other" in q).encode(),
+                       "text/html; charset=utf-8")
         elif path == "/":
             self.send_response(302)
             self.send_header("Location", "/screen")
@@ -215,6 +467,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404)
 
     def do_POST(self):
+        self.phone_seen()
         path = self.path.split("?")[0]
         if path == "/config":
             with LOCK:
@@ -236,23 +489,112 @@ class Handler(BaseHTTPRequestHandler):
             ssid, pw = str(b.get("ssid", "")), str(b.get("password", ""))
             if not ssid:
                 return self.reply({"ok": False, "msg": "no network name"}, code=400)
-            args = ["dev", "wifi", "connect", ssid] + (["password", pw] if pw else [])
-            rc, out = nm(*args, timeout=40)
-            if rc == 0:
-                with LOCK:
-                    CFG["setup"]["configured"] = True
-                    save()
-            self.reply({"ok": rc == 0, "msg": out.strip()[-300:]})
+            ok, msg = join(ssid, pw)
+            self.reply({"ok": ok, "msg": msg})
+        elif path == "/join":                    # the plain form (no script: phones' sign-in windows)
+            n = int(self.headers.get("Content-Length") or 0)
+            f = urllib.parse.parse_qs(self.rfile.read(n).decode("utf-8", "replace"))
+            ssid = f.get("ssid", [""])[0].strip()
+            pw = f.get("password", [""])[0]
+            if not ssid:
+                return self.reply(join_page("Type the network's name.", other=True).encode(), "text/html; charset=utf-8")
+            ok, msg = join(ssid, pw)
+            if ok is None:
+                body = page_html("Joining " + html.escape(ssid),
+                                 f"<p>The clock is leaving its hotspot to join <b>{html.escape(ssid)}</b>.</p>"
+                                 "<p>Your phone goes back to its own Wi-Fi. The clock shows the network on its "
+                                 "Wi-Fi page when it is on.</p><p class=m>If the password was wrong, the hotspot "
+                                 "comes back in about a minute: join “Sea Clock” again to see why.</p>")
+            elif ok:
+                body = page_html("Joined", f"<p>The clock is on <b>{html.escape(ssid)}</b>.</p>")
+            else:
+                body = join_page("Could not join: " + msg, ssid=ssid)
+            self.reply(body.encode(), "text/html; charset=utf-8")
+        elif path == "/hotspot":
+            q = self.query()
+            if q.get("on") == "1":     # in the background: the network search first takes 5-20 s
+                if not HOT["starting"]:
+                    args = (None, True) if q.get("auto") == "1" else (float(q.get("min", HS_MIN)),)   # auto: as at boot
+                    threading.Thread(target=hotspot_on, args=args, daemon=True).start()
+                ok, msg = True, "starting"
+            else:
+                hotspot_off()
+                ok, msg = True, ""
+            self.reply({"ok": ok, "msg": msg, "hotspot": hot_state()})
         else:
             self.send_error(404)
 
-    def log_message(self, *a):
-        pass
+    def log_message(self, fmt, *a):
+        if self.client_address[0] not in ("127.0.0.1", "::1"):      # phones only (the screen polls all the time)
+            print(f"{time.strftime('%H:%M:%S')} {self.client_address[0]} :{self.server.server_port} "
+                  f"{self.command} {self.headers.get('Host', '')}{self.path}", flush=True)
+
+
+def page_html(title, inner):
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Sea Clock</title><style>
+body{{margin:0;background:#132229;color:#ede4d3;font:17px/1.45 system-ui,-apple-system,sans-serif;padding:22px 18px}}
+h1{{font-size:24px;margin:0 0 14px}} .m{{color:#84999f;font-size:15px}} b{{color:#c5a16a}}
+a.n{{display:block;background:#1b2d35;border-radius:14px;padding:16px 18px;margin:0 0 8px;color:#ede4d3;text-decoration:none;font-size:19px}}
+a.n.o{{background:none;border:1px solid #2a3f48;color:#84999f}}
+a.back{{display:block;text-align:center;color:#c5a16a;text-decoration:none;margin-top:18px}}
+input[type=text],input[type=password]{{width:100%;box-sizing:border-box;padding:14px;border-radius:12px;border:1px solid #2a3f48;
+background:#0f1b21;color:#ede4d3;font:inherit;margin:4px 0 12px}}
+button{{width:100%;padding:15px;border:0;border-radius:14px;background:#c5a16a;color:#132229;font:600 18px system-ui,sans-serif}}
+.err{{background:#3a2220;color:#f0b8ab;border-radius:12px;padding:12px 14px;margin:0 0 14px}}
+</style></head><body><h1>{title}</h1>{inner}</body></html>"""
+
+
+def join_page(err="", ssid=None, other=False):
+    """Two steps, no script: the list of networks (plain), then one network: its password and Join."""
+    e = f'<div class="err">{html.escape(err)}</div>' if err else ""
+    if ssid is None and not other:
+        items = "".join(f'<a class="n" href="/join?ssid={urllib.parse.quote(n["ssid"])}">{html.escape(n["ssid"])}</a>'
+                        for n in wifi_scan())
+        return page_html("Choose your Wi-Fi", e + (items or '<p class="m">No networks seen.</p>') +
+                         '<a class="n o" href="/join?other=1">Other network…</a>')
+    name = ('<p class="m">Network name</p><input type="text" name="ssid" autocomplete="off" autocapitalize="none" '
+            'autofocus>' if other else f'<input type="hidden" name="ssid" value="{html.escape(ssid, True)}">')
+    return page_html(html.escape("Other network" if other else ssid), e +
+                     f'<form method="post" action="/join">{name}<p class="m">Password</p>'
+                     f'<input type="password" name="password"{"" if other else " autofocus"}>'
+                     '<button type="submit">Join</button></form><a class="back" href="/join">‹ All networks</a>')
+
+
+class Portal(Handler):
+    """Port 80: the phone's "is there internet?" check (any address, since on the hotspot every name points here)
+    gets the Wi-Fi page, so it opens by itself when the phone joins. Needs seaclock-portal.sh once (sudo).
+    On the hotspot that page is the plain form (/join): phones' sign-in windows may not run the setup page's script."""
+    KNOWN = set(FILES) | {"/config", "/wifi", "/wifi/scan", "/state", "/join"}
+
+    def do_GET(self):
+        if self.path.split("?")[0] in self.KNOWN:
+            return super().do_GET()
+        self.phone_seen()
+        self.send_response(302)
+        self.send_header("Location", f"http://{HS_IP}/join" if HOT["on"] else
+                         f"http://{self.headers.get('Host', HS_IP).split(':')[0]}/setup")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+
+def portal():
+    try:
+        ThreadingHTTPServer(("0.0.0.0", 80), Portal).serve_forever()
+    except OSError as e:
+        print(f"no setup portal on :80 ({e}): run 'sudo sh ~/clock/seaclock-portal.sh' once", flush=True)
 
 
 if __name__ == "__main__":
     signal.signal(signal.SIGTERM, lambda *a: sys.exit(0))
+    if PORT == 8080:
+        threading.Thread(target=portal, daemon=True).start()
     apply_mode()
+    nm("con", "delete", HS_NAME)                 # a hotspot left over from before a restart
+    threading.Thread(target=hotspot_watch, daemon=True).start()
+    if os.path.exists("/sys/class/net"):
+        threading.Thread(target=boot_check, daemon=True).start()
     srv = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
     print(f"desk clock page on :{PORT}", flush=True)
     srv.serve_forever()
