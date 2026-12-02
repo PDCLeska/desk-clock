@@ -38,7 +38,8 @@ Nothing designed or bought yet. Code: https://github.com/PDCLeska/desk-clock
 
 **C. Printing (black PETG, P1S, body front-down, flat on the bed):**
 - The front plate is the first layers: flat, no overhangs; the glue face is the bed side.
-- The foot's 2 insert holes print on their side: **Ø4.1 + a teardrop** (`INS_SIDE_R`, the nightstand's `INSERT_R`): done.
+- The foot screws' 2 holes through the floor posts print on their side: **Ø3.4 + a teardrop** (2026-12-01: the screws
+  come from the top now, no inserts there).
 - The cover's 4 insert holes are upright (Ø4.0). Elephant foot on the front face only matters for the glue: fine.
 - Cover: flat, outside down. Both fit the P1S (256).
 
@@ -46,7 +47,8 @@ Nothing designed or bought yet. Code: https://github.com/PDCLeska/desk-clock
 1. **Front slice** (the body's front 15 mm: front wall, ledge, 1 tab with its M4 hole): the glass goes in, sits on
    the ledge, an M4 x 6 bites its hole; with a PLA stand-in lip ring, the glass's 0.2 air.
 2. **Back slice** (the last 6 mm + the cover): the cover's fit (0.25), 2 bosses with inserts, M3 x 8 bite.
-3. **Groove slice** (the bottom with the groove + one foot insert): the brass slides in (0.25), the insert sets.
+3. **Groove slice** (the bottom with the groove + one foot post): the brass slides in (0.25); with the thread test
+   (`export/foot_cam/thread_test.dxf`), an M3 x 12 from the top bites the brass.
 4. Done (2026-12-01): the USB-C jack (14.33 x 8.93 x 23.3, cable Ø4) in a printed sleeve on the back cover, low left, standing 3 proud; the body 3 deeper (47) so the cable runs 41 straight to the glass (needs 39, Amir); snug + epoxy (`JACK_*` in clock.py, docs/clock_jack_section.png).
 
 **E. Not modelled yet:** the DSI ribbon's path; the screen's power wires (if any); the power cable inside; the Pi's
@@ -138,8 +140,15 @@ front hiding the glass's black band (glass Ø115).
   edge is < 3 above the table only that far (at -42 it showed under the round side, Amir's view). 179 g, total 366 g:
   sideways 2.0 N, back 2.5 N (Amir took 92; 110: 2.2 / 3.0, 130: 2.5 / 3.6; the 10 mm block: 3.0 / 2.6).
   Tried and dropped the same day: a plain 100 x 130 plate (R30 / R8 corners): 3.4 / 4.3 N.
-  2 x M3 x 6 socket heads from below into the inserts, Ø6.2 x 1.5 counterbore: the head stands 1.5 below the brass,
-  inside the silicone pads (Amir: fine; pads >= 2 tall). 0.5 chamfer round the top. The rest of this section is the
+  **Screws from the top (Amir, 2026-12-01):** 2 x M3 x 12 socket heads on the floor posts inside the body (Ø3.4 through
+  the post), into an M3 thread in the brass: 9.5 through the post, 2.5 into the brass (5 threads), the tip 0.5 above
+  its bottom. In the brass: Ø2.5 through with the 1 mm end mill (from the bookmark), then the M3 thread mill (d2,
+  pitch 0.5); test first on an offcut (`cad/footcam.py` -> `export/foot_cam/foot_top.dxf` (layers outline, tap_2.5;
+  holes at (61.0, 15.2) and (87.0, 15.2) from the foot's front-left corner) and `thread_test.dxf`). Fitting: cover
+  off, a 2.5 L-key, the short leg straight down (19 free above the left head under the Pi, 27 above the right), the
+  long leg out the back (`clock.py check`). The underside is flat now: no heads, no counterbores. Was (2026-11-30):
+  M3 x 6 from below into heat-set inserts, the heads 1.5 below the brass. Looked at the same day and dropped: magnet
+  pairs (keyed, then a dovetail slide with a magnet catch: the printed lips would break). 0.5 chamfer round the top. The rest of this section is the
   10 mm history.
 - **10 mm brass block**: it is the clock's weight, so a tap on the screen doesn't tip or slide it. First size:
   **60 wide x 40 deep, ~200 g**: half in a groove under the body, ~30 mm out behind (seen only from the back).
@@ -256,7 +265,8 @@ Stack square to the face (depth d): face 0..8 (lip 0..2.5, air 0.2, glass 2.7..8
   needs 2.3 N to tip it back** (a tap is 0.5-1.5; with the 46 long foot it was 1.2 N).
 - Checks in `clock.py`: no overlaps; ledge 3.0 clear of the board's corners; tabs 2.2 and M4 heads 2.5 clear of the
   board's edges; a key reaches all 4 screen bolts from the back; screw lengths: screen M4 x 6 3.0 into its 3.5 holes,
-  cover M3 x 8 and foot M3 x 12 a full 4 of thread (0.5 / 0.7 short).
+  cover M3 x 8 a full 4 of thread (0.5 short); foot M3 x 12 from the top 2.5 into the brass, 0.5 above its bottom;
+  the foot screws' L-key room (19 / 27 above the heads, the long leg out the back).
 - **The screen's picture** in the renders and the viewer: the clock page of `wave-machine/pi/screen.html?clock`
   (`review/screen_ui.png`, 800 x 800 on the Ø87.6 active area).
 - **Screen colours: "warm nautical" (Amir, 2026-11-29: keep it; GPT's suggestion):** `pi/screen.html` is the desk clock's own

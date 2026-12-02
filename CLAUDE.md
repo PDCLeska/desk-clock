@@ -25,9 +25,10 @@ the specs and tests; Claude writes, runs and verifies everything. Keep replies s
   (139.7 wide): the face is at most ~134 across.
 - Topography: engraved on the face (with the waves).
 - Brass foot (2026-11-30): **3 mm brass, the swept foot 100 x 92** (his 100 x 200 x 3 sheet), widened under the
-  body only where not seen (to x -20); was (2026-11-28) a 10 mm block. Preciva M3 socket heads from below into
-  heat-set inserts, no threads in the brass (Amir: keep it simple); the heads stand 1.5 proud, inside the silicone
-  pads. Details: docs section 3.
+  body only where not seen (to x -20); was (2026-11-28) a 10 mm block. **2 x M3 x 12 from the top** (Amir,
+  2026-12-01): heads on the floor posts inside the body, into an M3 thread milled in the brass (1 mm end mill to
+  Ø2.5, then his M3 thread mill d2); a 2.5 L-key from the back, cover off. Was (2026-11-30): from below into heat-set
+  inserts, no threads in the brass. Magnets / a dovetail slide were looked at and dropped. Details: docs section 3.
 - Calendar: not now. Later, like the nightstand (`C:\Users\leska\nightstand`): Spotify, Google, maybe lights.
   Note: the nightstand runs on a Pi 4 (2 GB); a Zero 2 W / 3A+ has 512 MB.
 - Code on GitHub (Amir, 2026-11-18).

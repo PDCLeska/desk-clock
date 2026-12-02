@@ -101,7 +101,13 @@ FOOT_TEXT_W = 42.5                   # the block's width (foot 52: chamfers + R3
 FOOT_TEXT_TOP = 17.0                 # the block's centre behind the body's back: the top line ~6 from it, seen only if you look (Amir, 2026-11-30)
 FOOT_ENGRAVE = 0.15                  # deep, the engraving bit (as the face), reads from behind
 FOOT_SCREWS_X = (FOOT_X0 + 13.0, FOOT_X0 + FOOT_W - 13.0)
-HEAD_R, HEAD_H = 3.1, 1.5            # Ø6.2 x 1.5 counterbore: the socket head stands 1.5 below the brass (Amir: the silicone pads lift it)
+# foot screws FROM THE TOP (Amir, 2026-12-01; was: from below into inserts, the heads 1.5 under the brass): M3 x 12 socket
+# heads on the floor posts inside the body, through the plastic, into an M3 thread milled in the brass (1 mm end mill
+# to Ø2.5, then the M3 thread mill d2). Driven with a 2.5 L-key from the back, cover off: its short leg goes straight
+# down (19 free above the left head, under the Pi; 27 above the right one), the long leg out the back.
+FOOT_TAP_D = 2.5                     # the brass hole the thread mill threads (M3 x 0.5)
+FOOT_SCREW_L = 12                    # M3 x 12: through the post (9.25) + 2.75 into the 3 mm brass, the tip 0.25 above its bottom
+FOOT_POST_TOP = FOOT_H + 9.5         # the floor post the head sits on
 FOOT_FRONT_GAP = 10.0                # behind the face's back bottom edge: the glass's bottom edge (z ~8.5) is in front of the housing
 FLOOR_T = 2.5                        # the body's flat bottom
 
@@ -284,11 +290,10 @@ def bottom_parts():
     yb = (fy0 + min(fy1, back_y_at(FOOT_H))) / 2                 # foot screws: mid-way along the part under the body
     holes_b, holes_f = None, None
     for x in FOOT_SCREWS_X:
-        tr = INS_SIDE_R                                          # on its side in the print: teardrop, tip up (to the back)
+        tr = M3_R                                                # clearance through the post; on its side in the print: teardrop, tip up (to the back)
         td = Circle(tr) + Polygon((-tr * 0.7071, tr * 0.7071), (0, tr * 1.4142), (tr * 0.7071, tr * 0.7071), (0, 0), align=None)
-        hb = Pos(x, yb, FOOT_H - 0.1) * extrude(td, INS_UP_D + 0.1)
-        hf = Pos(x, yb, -1) * Cylinder(M3_R, FOOT_H + 2, align=(Align.CENTER, Align.CENTER, Align.MIN))
-        hf += Pos(x, yb, -1) * Cylinder(HEAD_R, HEAD_H + 1, align=(Align.CENTER, Align.CENTER, Align.MIN))
+        hb = Pos(x, yb, FOOT_H - 0.1) * extrude(td, FOOT_POST_TOP - FOOT_H + 1)
+        hf = Pos(x, yb, -1) * Cylinder(FOOT_TAP_D / 2, FOOT_H + 2, align=(Align.CENTER, Align.CENTER, Align.MIN))   # threaded M3
         holes_b = hb if holes_b is None else holes_b + hb
         holes_f = hf if holes_f is None else holes_f + hf
     return floor, housing, groove, foot - holes_f, holes_b, yb
@@ -301,14 +306,25 @@ def back_y_at(z):
     return to_world(0, yl, D)[1]
 
 
+def foot_screws_l(yb):
+    """World: the foot's 2 M3 x 12 socket heads FROM THE TOP: the head on the floor post inside the body, the shaft
+    down through the plastic into the thread in the brass."""
+    out = None
+    for x in FOOT_SCREWS_X:
+        sc = Pos(x, yb, FOOT_POST_TOP) * Cylinder(HEAD_D_M3 / 2, HEAD_T_M3, align=(Align.CENTER, Align.CENTER, Align.MIN))
+        sc += Pos(x, yb, FOOT_POST_TOP - FOOT_SCREW_L) * Cylinder(1.25, FOOT_SCREW_L, align=(Align.CENTER, Align.CENTER, Align.MIN))
+        out = sc if out is None else out + sc
+    return out
+
+
 def parts():
     below = wbox(-200, 200, -200, 200, -100, 0)
-    floor, housing, groove, foot, holes_b, _ = bottom_parts()
+    floor, housing, groove, foot, holes_b, yb = bottom_parts()
     body = world(body_l()) + floor + housing
     body = body - groove - holes_b - below
     cover = world(cover_l()) - groove - below                  # one notch: the brass foot passes under it
     return {"face": world(face_l()), "screen": world(screen_l()), "screws": world(screws_l()), "pi": world(pi_l()), "jack": world(jack_l()),
-            "body": body, "cover": cover, "foot": foot}
+            "body": body, "cover": cover, "foot": foot, "footscrews": foot_screws_l(yb)}
 
 
 def check(P):
@@ -345,13 +361,35 @@ def check(P):
         ok &= hit < 0.01
         print(f"  M4 at ({x:+.1f}, {y:+.1f}): key from the back {'clear' if hit < 0.01 else f'hits {hit:.1f} mm3'}  {flag(hit < 0.01)}")
     # screw lengths: each must reach into its insert (4 long) and stop short of the hole's bottom
-    for name, L, through, hole in (("cover", 8, CT, INS_UP_D),
-                                   ("foot", 6, FOOT_H - HEAD_H, INS_UP_D)):
+    for name, L, through, hole in (("cover", 8, CT, INS_UP_D),):
         reach = L - through
         good = min(reach, INSERT_L) >= 3.0 and reach <= hole - 0.3
         ok &= good
         print(f"  {name} screws M3 x {L}: {reach:.1f} past the part, {min(reach, INSERT_L):.1f} of thread in the {INSERT_L:.0f} long "
               f"insert, {hole - reach:.1f} short of the {hole:.0f} deep hole's bottom  {flag(good)}")
+    # foot screws from the top: through the post, into the brass thread, not out below it
+    through = FOOT_POST_TOP - FOOT_H
+    reach = FOOT_SCREW_L - through
+    good = 2.0 <= reach <= FOOT_H - 0.1
+    ok &= good
+    print(f"  foot screws M3 x {FOOT_SCREW_L} from the top: {through:.2f} through the post, {reach:.2f} into the {FOOT_H:.0f} mm brass "
+          f"({reach / 0.5:.0f} threads), the tip {FOOT_H - reach:.2f} above its bottom  {flag(good)}")
+    # their L-key: the short leg straight down (room above the head), the long leg out the back
+    fy0_, fy1_ = foot_y(); yb_ = (fy0_ + min(fy1_, back_y_at(FOOT_H))) / 2
+    top = FOOT_POST_TOP + HEAD_T_M3
+    for x in FOOT_SCREWS_X:
+        z = top
+        while z < top + 60:
+            sl = Pos(x, yb_, z) * Cylinder(3.0, 1, align=(Align.CENTER, Align.CENTER, Align.MIN))
+            if any((P[k] & sl).volume > 0.01 for k in ("body", "screen", "pi")):
+                break
+            z += 1
+        leg = Pos(x, yb_, top + 8) * Rot(-90, 0, 0) * Cylinder(1.6, 80, align=(Align.CENTER, Align.CENTER, Align.MIN))
+        out = all((P[k] & leg).volume < 0.05 for k in ("body", "screen", "pi", "jack"))
+        good = z - top >= 18 and out
+        ok &= good
+        print(f"  foot screw x {x:.0f}: {z - top:.0f} free above the head (a 2.5 L-key's short leg ~18), "
+              f"the long leg {'out the back clear' if out else 'blocked'}  {flag(good)}")
     rho = {"face": 0.70e-3, "body": 1.27e-3 * 0.45, "cover": 1.27e-3 * 0.45, "foot": 8.5e-3}   # maple, PETG (~45 % solid), brass
     extra = {"screen": 75.0, "pi": 25.0}                                                       # g, estimates
     m = {k: P[k].volume * v for k, v in rho.items()} | extra

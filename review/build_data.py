@@ -11,10 +11,11 @@ DATA = os.path.join(HERE, "data")
 sys.path[:0] = [os.path.join(ROOT, "cad"), ROOT]
 
 STEP, OPEN = 5, 120.0
-COLORS = dict(face="#e3c9a0", foam="#151515", screen="#1d2b3a", pi="#2f7a3b", body="#3a3a3e", cover="#2e2f34", foot="#c9a13b", screws="#b8b8b8", jack="#111111")
+COLORS = dict(face="#e3c9a0", foam="#151515", screen="#1d2b3a", pi="#2f7a3b", body="#3a3a3e", cover="#2e2f34", foot="#c9a13b", screws="#b8b8b8", jack="#111111", footscrews="#b8b8b8")
 LABELS = dict(face="Face (hard maple, Carvera)", screen="Screen: Waveshare 3.4\" DSI (C) (glass, board, Pi posts)", pi="Raspberry Pi 3B+ (on the screen's posts)",
-              body="Body (black PETG)", cover="Back cover (black PETG)", foot="Brass foot (10 mm, Carvera)",
-              screws="Screen screws: 4 x M4x6 (ledge tabs into its back holes)")
+              body="Body (black PETG)", cover="Back cover (black PETG)", foot="Brass foot (3 mm, Carvera; 2 M3 threads)",
+              screws="Screen screws: 4 x M4x6 (ledge tabs into its back holes)",
+              footscrews="Foot screws: 2 x M3x12 from the top into a thread in the brass")
 
 
 def write(name, obj):
