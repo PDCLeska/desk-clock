@@ -38,8 +38,8 @@ Still to measure: the board's height off the black plate, and the 4 holes in the
 - 10 mm brass (at least 60 x 40); maple or cherry and walnut blanks. Screws + inserts: the Preciva M3 kit (in hand).
 
 ## 6. Epoxy test on the leftover maple disc (Amir, 2026-12-03)
-- The Ø80 maple disc cut out of the face's window: a test before epoxy on real pieces. TotalBoat epoxy + Simon's blue
-  pigment. A volleyball with 2 mm wood seams (panels filled) + 4 grooves 1 / 1.5 / 2 / 3 wide, all 1.8 deep, 1 mm end
+- The Ø80 maple disc cut out of the face's window: a test before epoxy on real pieces. TotalBoat epoxy + Black Diamond
+  pigment, blue. A volleyball with 2 mm wood seams (panels filled) + 4 grooves 1 / 1.5 / 2 / 3 wide, all 1.8 deep, 1 mm end
   mill, one setup (disc in the L bracket corner, centre at 40, 40).
 - Files live in the backgammon repo (the ball is the walnut opener's): `cad/epoxy_test.py`,
   `export/epoxy_test/epoxy_test.dxf` (branch `opener`). Thickness not measured yet.
