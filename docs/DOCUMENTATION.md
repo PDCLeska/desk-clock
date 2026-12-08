@@ -50,6 +50,14 @@ Nothing designed or bought yet. Code: https://github.com/PDCLeska/desk-clock
 3. **Groove slice** (the bottom with the groove + one foot post): the brass slides in (0.25); with the thread test
    (`export/foot_cam/thread_test.dxf`), an M3 x 12 from the top bites the brass.
 4. Done (2026-12-01): the USB-C jack (14.33 x 8.93 x 23.3, cable Ø4) in a printed sleeve on the back cover, low left, standing 3 proud; the body 3 deeper (47) so the cable runs 41 straight to the glass (needs 39, Amir); snug + epoxy (`JACK_*` in clock.py, docs/clock_jack_section.png).
+5. **Power through the screen (Amir, 2026-12-02):** the micro-USB-to-USB-C cable gave nothing from a USB-C charger (no
+   CC resistors in it); the screen board's own USB-C works and feeds the Pi through the 4-pin lead. So the **screen + Pi are
+   turned 90 deg** (clockwise seen from the back: `SCREEN_ROT`): the screen's USB-C comes down to the bottom right (seen from
+   the back) and the jack moves straight behind it, (-33.5, -28.2) in the model (the female end of Amir's 2.09 in / 53 mm
+   90 deg USB-C cable, the nightstand's): 37 from the port to the jack's face. **Only the back cover changes; the body is the
+   same** (the 4 screen bolts sit every 90 deg; the ledge is a full ring). The port's place is from Waveshare's STEP:
+   measure it on the real screen. The Pi now sits over the left foot screw: **screw the foot on before the screen.** The
+   picture and the touch are turned 90 deg in software (to do on the Pi). ![power via the screen](power_via_screen.png)
 
 **E. Not modelled yet:** the DSI ribbon's path; the screen's power wires (if any); the power cable inside; the Pi's
 heat (5 vents: check its temperature closed up).
@@ -181,7 +189,7 @@ Not needed for the ledge mount (2a): the board's height off the black plate and 
   - **Fgruh 535 pcs M4 socket head kit, 304 (A2-70)** (Amazon; M4 x 6 / 8 / 10 / 12 / 16 / 20 / 25, nuts, washers):
     the screen takes 4 x **M4 x 6** (the M4 x 8 spare: `TAB_T` = 5).
   - **Slow epoxy (30 min)** for the face.
-  - **Power: micro-USB (Pi) to USB-C female, 90 deg, up + down 2-pack** (zdyCGTime, 30 cm, Amazon): one of the 2
+  - **Power (was, until 2026-12-02: now through the screen's USB-C, D.5): micro-USB (Pi) to USB-C female, 90 deg, up + down 2-pack** (zdyCGTime, 30 cm, Amazon): one of the 2
     fits whichever way the Pi's socket ends up; the USB-C female end held in the back cover as the power jack (a
     printed pocket, measured when it arrives), so any USB-C charger >= 5 V 2.5 A powers it. Check
     `vcgencmd get_throttled` with the screen on (the nightstand showed under-voltage once).
@@ -252,6 +260,8 @@ Stack square to the face (depth d): face 0..8 (lip 0..2.5, air 0.2, glass 2.7..8
   strokes are ~0.37 wide, the source's ~0.17. The engraving bit (a fine V: ~0.3 wide at 0.4 deep) cuts ~0.18 wide at
   0.15 deep: the quote comes out true; the source's letters about twice as bold, small counters may close. Test the
   source line on the brass's scrap first; if it blurs: 0.08 deep (~0.14 wide), or back to 3.0 tall. Plan: `cad/foot_plan.py`.
+  **2026-12-07 (Amir): new text**, 2 lines centred, slanted, no source: "…יש גל אחד שהוא שלי" (the dots on the right) / "וחתיכת שמיים" (5.4 high,
+  4.5 from the foot's edge at the closest); the old one kept as FOOT_TEXT_A. ![foot text](foot_text.png)
   Text in `clock.py` FOOT_TEXT (Hebrew stored in reading order, reversed only when drawn). The set's **engraving bit,
   0.15 deep**, on the top setup with the chamfer (Makera Studio: import the letters from the CAD as a DXF/SVG, or its
   text tool with a Hebrew font; brass: slow feed, light passes, lube). Leave bright, or wipe black paint in and sand

@@ -41,13 +41,12 @@ DEFAULT = {
     "clock": {"home": "Cary, NC"},                       # the time zone is the Pi's own
     "marine": {"default": "herzliya", "locations": [
         {"id": "herzliya", "n": "Herzliya Marina", "lat": 32.16, "lon": 34.79},
-        {"id": "hatteras", "n": "Cape Hatteras", "lat": 35.22, "lon": -75.53},
-        {"id": "wrightsville", "n": "Wrightsville Beach", "lat": 34.21, "lon": -77.79},
-        {"id": "nazare", "n": "Nazaré", "lat": 39.60, "lon": -9.08},
-        {"id": "hossegor", "n": "Hossegor", "lat": 43.66, "lon": -1.45},
-        {"id": "oahu", "n": "North Shore, Oahu", "lat": 21.66, "lon": -158.05},
-        {"id": "jbay", "n": "Jeffreys Bay", "lat": -34.05, "lon": 24.93},
-        {"id": "bells", "n": "Bells Beach", "lat": -38.37, "lon": 144.28}]},
+        {"id": "meganisi", "n": "Meganisi", "lat": 38.62, "lon": 20.80},     # Amir's places (2026-12-07)
+        {"id": "fiskardo", "n": "Fiskardo", "lat": 38.47, "lon": 20.60},
+        {"id": "assos", "n": "Assos", "lat": 38.38, "lon": 20.44},
+        {"id": "paros", "n": "Paros", "lat": 37.09, "lon": 25.13},
+        {"id": "rhodes", "n": "Rhodes", "lat": 36.45, "lon": 28.25},
+        {"id": "cyprus", "n": "Limassol", "lat": 34.66, "lon": 33.04}]},
     "setup": {"configured": False},
 }
 LOCK = threading.Lock()

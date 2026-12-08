@@ -73,10 +73,22 @@ HEAD_D_M3, HEAD_T_M3 = 5.5, 3.0     # M3 socket head
 # its TOP edge (the posts fix it that way round), so nothing is in its way. The cable needs 39 straight from the
 # jack's face before it bends (Amir): the jack stands 3 proud of the cover and the body is 3 deeper. Snug sleeve + epoxy.
 JACK = (14.33, 8.93, 23.3)
-JACK_C = (-30.0, -41.0)
+# Power through the SCREEN's USB-C (Amir, 2026-12-02): the micro-USB-to-USB-C cable gave nothing (no CC resistors for a
+# USB-C charger); the screen board's own USB-C works and feeds the Pi through the 4-pin lead. So the screen + Pi are turned
+# a quarter (SCREEN_ROT, clockwise seen from the back) to bring that port down to the bottom right (seen from the back), and
+# the jack (the female end of Amir's 2.09 in = 53 mm 90 deg USB-C cable, the nightstand's) sits straight behind it.
+SCREEN_ROT = 90.0                   # local (front view) degrees, counter-clockwise: the screen, its posts and the Pi
+SCREEN_USBC = (-28.2, 25.2, 7.6)    # Waveshare STEP, before the turn: the port's x, y centre, its length (opening at y + 3.8, up)
+PLUG_OUT = 4.5                      # the 90 deg plug's cable: ~4.5 out from the port's opening (to measure)
+def turned(x, y, a=SCREEN_ROT):
+    t = math.radians(a)
+    return (x * math.cos(t) - y * math.sin(t), x * math.sin(t) + y * math.cos(t))
+USBC_OPEN = turned(SCREEN_USBC[0], SCREEN_USBC[1] + SCREEN_USBC[2] / 2)          # the port's opening, turned: (-29.0, -28.2)
+JACK_C = turned(SCREEN_USBC[0], SCREEN_USBC[1] + SCREEN_USBC[2] / 2 + PLUG_OUT)  # the jack straight behind the plug's cable
+CABLE_L = 53.0                      # Amir's 90 deg cable, 2.09 in overall
 JACK_R, JACK_OUT, JACK_WALL = 2.0, 3.0, 2.0
 JACK_HOLE = (14.7, 9.35)            # the sleeve's hole (Amir, 2026-12-01): slides in easily, epoxy fills it
-JACK_RUN = 39.0                     # straight cable from the face (Amir)
+JACK_RUN = 39.0                     # was: the micro-USB cable needed 39 straight from the face (Amir, 2026-12-01)
 KEY_R = 2.0                         # a 2.5 hex key / ball driver along the screw, with room (Ø4)
 
 # ---------------------------------------------------------------- brass foot (3 mm sheet, Carvera), world frame
@@ -91,9 +103,11 @@ FOOT_CR = 3.0                        # back-right corner rounded (Amir, 2026-11-
 FOOT_CH = 0.5                        # 45 deg V-bit chamfer round the top edges (Amir, 2026-11-29)
 # engraved on the part out behind (Amir, 2026-11-29), his layout: 2 quote lines right-aligned, the source small at
 # the bottom left. (text, height, side, y): logical Hebrew; reversed when drawn (the CAD's text runs left to right)
-FOOT_TEXT = (("״ואני יודעת שבים", 5.4, 1, 8.0, True),     # David (Amir): the quote slanted, the name upright
-             ("יש גל אחד שהוא שלי״", 5.4, 1, 0.5, True),
-             ("לאה שבת, חתיכת שמיים —", 2.55, -1, -12.0, False))   # 15 % smaller, more space above (GPT via Amir)
+FOOT_TEXT = (("…יש גל אחד שהוא שלי", 5.4, 0, 4.0, True),  # Amir, 2026-12-07 (his picture): 2 lines centred, slanted,
+             ("וחתיכת שמיים", 5.4, 0, -3.5, True))           # no source; the dots at the first line's start (right)
+FOOT_TEXT_A = (("״ואני יודעת שבים", 5.4, 1, 8.0, True),   # was (2026-11-29 .. 12-07): the quote right-aligned + the source
+               ("יש גל אחד שהוא שלי״", 5.4, 1, 0.5, True),
+               ("לאה שבת, חתיכת שמיים —", 2.55, -1, -12.0, False))
 FOOT_TEXT_B = (("״קופצים במים כוכבים״", 4.8, 0, 5.0, True),   # option B (Amir, 2026-11-30): Alon Olearchik, "Galim Galim"
                ("אלון אולארצ׳יק · גלים גלים", 2.9, -1, -9.0, False))
 FOOT_FONT = "C:/Windows/Fonts/david.ttf"
@@ -118,6 +132,22 @@ def world(shp):
     s = Rot(90, 0, 0) * shp                        # (x, y, z) -> (x, -z, y): front at y = 0, back +y, up +z
     s = Pos(0, 0, -R) * Rot(-TILT, 0, 0) * Pos(0, 0, R) * s  # lean back about the bottom front edge (y 0, z -R)
     return Pos(0, 0, R + T * math.sin(_t)) * s     # the face's back bottom edge on the table
+
+
+def unworld(shp):
+    """world -> local (the inverse of world()): the face square to z, the front up (+z), the back down."""
+    s = Pos(0, 0, -(R + T * math.sin(_t))) * shp
+    s = Pos(0, 0, -R) * Rot(TILT, 0, 0) * Pos(0, 0, R) * s
+    return Rot(-90, 0, 0) * s
+
+
+def on_bed(shp, flip=False):
+    """For printing (Amir, 2026-12-01): lying square on the bed, z 0 up. flip=True: front down (the body);
+    flip=False: back down (the cover, its outside on the bed)."""
+    s = unworld(shp)
+    if flip:
+        s = Rot(180, 0, 0) * s
+    return Pos(0, 0, -s.bounding_box().min.Z) * s
 
 
 def to_world(x, y, d):
@@ -210,6 +240,10 @@ def jack_l():
 
 
 def screen_l():
+    return Rot(0, 0, SCREEN_ROT) * screen_l0()
+
+
+def screen_l0():
     g = prism(Circle(GLASS_R), GLASS_D0, GLASS_D0 + GLASS_T)
     bw, bh, br = BOARD
     g += prism(rect(-bw / 2, bw / 2, -bh / 2, bh / 2) & Circle(br), BOARD_D[0], BOARD_D[1])
@@ -232,6 +266,10 @@ def screws_l():
 
 
 def pi_l():
+    return Rot(0, 0, SCREEN_ROT) * pi_l0()
+
+
+def pi_l0():
     p = prism(rect(PI_X0, PI_X0 + PI[0], -PI[1] / 2, PI[1] / 2), *PI_D)
     p += prism(rect(PI_X0 + 4, PI_X0 + PI[0] - 4, -PI[1] / 2 + 4, PI[1] / 2 - 4), PI_D[1], PI_D[1] + PI_PARTS)
     return p
@@ -343,8 +381,11 @@ def check(P):
           f"face front edge {to_world(0, -R, 0)[2]:.1f} above the table, lowest face point z {zf:.2f}")
     print(f"  foot y {fy0:.1f}..{fy1:.1f}: {by - fy0:.1f} under the body (at its top), {fy1 - by:.1f} out behind")
     print(f"  face {T:.1f}: lip {LIP} (glass {GLASS_AIR:.1f} behind it), the glass's back flush with the wood's back ({FRONT_T:+.1f})")
-    run = D + JACK_OUT - (GLASS_D0 + GLASS_T)
-    print(f"  power jack: {run:.1f} from its face to the glass's back, the cable needs {JACK_RUN:.0f} straight  {flag(run >= JACK_RUN)}")
+    pd = GLASS_D0 + 3.95 + 6.4                                    # the screen's USB-C: its centre's depth (STEP: 10.35 behind the glass's front)
+    run = D + JACK_OUT - pd
+    print(f"  power: screen USB-C opening at ({USBC_OPEN[0]:.1f}, {USBC_OPEN[1]:.1f}), the jack straight behind its plug at "
+          f"({JACK_C[0]:.1f}, {JACK_C[1]:.1f}); {run:.1f} from the port to the jack's face, the cable is {CABLE_L:.0f} overall  "
+          f"{flag(run + PLUG_OUT <= CABLE_L)}")
     print(f"  ledge r {LEDGE_R} vs board corners r {BOARD[2]}: {LEDGE_R - BOARD[2]:.1f} clear  {flag(LEDGE_R - BOARD[2] >= 2)}")
     bw, bh = BOARD[0] / 2, BOARD[1] / 2                          # tabs vs the board's edges (board behind the glass)
     gap = min(math.hypot(max(abs(x) - bw, 0), max(abs(y) - bh, 0)) for x, y in SCREEN_HOLES) - TAB_R
@@ -381,15 +422,19 @@ def check(P):
         z = top
         while z < top + 60:
             sl = Pos(x, yb_, z) * Cylinder(3.0, 1, align=(Align.CENTER, Align.CENTER, Align.MIN))
-            if any((P[k] & sl).volume > 0.01 for k in ("body", "screen", "pi")):
+            if (P["body"] & sl).volume > 0.01:
                 break
             z += 1
         leg = Pos(x, yb_, top + 8) * Rot(-90, 0, 0) * Cylinder(1.6, 80, align=(Align.CENTER, Align.CENTER, Align.MIN))
-        out = all((P[k] & leg).volume < 0.05 for k in ("body", "screen", "pi", "jack"))
+        out = (P["body"] & leg).volume < 0.05
+        over = [k for k in ("screen", "pi", "jack") if (P[k] & Pos(x, yb_, top) * Cylinder(3.0, z - top, align=(Align.CENTER, Align.CENTER, Align.MIN))).volume > 0.01
+                or (P[k] & leg).volume > 0.05]
         good = z - top >= 18 and out
         ok &= good
-        print(f"  foot screw x {x:.0f}: {z - top:.0f} free above the head (a 2.5 L-key's short leg ~18), "
-              f"the long leg {'out the back clear' if out else 'blocked'}  {flag(good)}")
+        # with the screen turned (2026-12-02) the Pi sits over the left one: the foot goes on BEFORE the screen
+        print(f"  foot screw x {x:.0f}: {z - top:.0f} free above the head in the empty body (a 2.5 L-key's short leg ~18), "
+              f"the long leg {'out the back clear' if out else 'blocked'}  {flag(good)}"
+              + (f"; the {' + '.join(over)} over it: screw the foot on before the screen" if over else "; reachable with the screen in"))
     rho = {"face": 0.70e-3, "body": 1.27e-3 * 0.45, "cover": 1.27e-3 * 0.45, "foot": 8.5e-3}   # maple, PETG (~45 % solid), brass
     extra = {"screen": 75.0, "pi": 25.0}                                                       # g, estimates
     m = {k: P[k].volume * v for k, v in rho.items()} | extra
@@ -426,8 +471,8 @@ if __name__ == "__main__":
     check(P)
     out = os.path.join(os.path.dirname(__file__), "..", "export")
     os.makedirs(out, exist_ok=True)
-    for k in ("body", "cover"):
-        export_stl(P[k], os.path.join(out, f"clock_{k}.stl"))
+    for k, flip in (("body", True), ("cover", False)):         # printing: the body front down, the cover outside down
+        export_stl(on_bed(P[k], flip), os.path.join(out, f"clock_{k}.stl"))
     for k in ("face", "foot"):
         export_step(P[k], os.path.join(out, f"clock_{k}.step"))
     print("exported to", os.path.abspath(out))

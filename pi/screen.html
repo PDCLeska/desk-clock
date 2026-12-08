@@ -90,12 +90,12 @@ svg[data-p=night] .face{display:none}
 
   <!-- ===== forecast ===== -->
   <g class="pg p-forecast" text-anchor="middle">
-    <text class="b" x="400" y="98" font-size="17" font-weight="700" letter-spacing="3">MARINE FORECAST</text>
+    <text class="b" x="400" y="74" font-size="20" font-weight="700" letter-spacing="4">MARINE FORECAST</text>
     <use id="fPin" href="#i-pin" x="0" y="120" width="20" height="27"/>
-    <text id="fName" class="t" x="400" y="144" font-size="30" text-anchor="start">--</text>
-    <path id="fPrev" d="M262 174 l-10 10 l10 10" fill="none" stroke="#c5a16a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-    <path id="fNext" d="M538 174 l10 10 l-10 10" fill="none" stroke="#c5a16a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-    <text id="fDate" class="l" x="400" y="192" font-size="22" font-weight="600" letter-spacing="2">TODAY</text>
+    <text id="fName" class="t" x="400" y="116" font-size="32" font-weight="600" text-anchor="start">--</text>
+    <path id="fPrev" d="M256 144 l-10 10 l10 10" fill="none" stroke="#c5a16a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path id="fNext" d="M544 144 l10 10 l-10 10" fill="none" stroke="#c5a16a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <text id="fDate" class="l" x="400" y="162" font-size="24" font-weight="600" letter-spacing="2">TODAY</text>
     <g id="fc"></g>
   </g>
 
@@ -188,6 +188,8 @@ svg[data-p=night] .face{display:none}
 </g>
 </svg>
 <script>
+// the mouse pointer stays hidden only on the clock (its kiosk opens the page with ?rot=); shown on a desktop
+if(!new URLSearchParams(location.search).has('rot'))document.documentElement.style.cursor=document.body.style.cursor='default';
 const $=i=>document.getElementById(i),NS='http://www.w3.org/2000/svg',S=$('S');
 const pt=(d,r)=>[r*Math.sin(d*Math.PI/180),-r*Math.cos(d*Math.PI/180)];
 function el(t,a,p,txt){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;p.appendChild(e);return e}
@@ -198,11 +200,11 @@ const fD=new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric',month:'s
 const dstr=d=>fD.format(d).replace(',','').toUpperCase();
 
 // ---------- settings: the Pi's config.json (shared with the phone page); these defaults when served elsewhere ----------
-const LOC0=[
-  {id:'herzliya',n:'Herzliya Marina',lat:32.16,lon:34.79},{id:'hatteras',n:'Cape Hatteras',lat:35.22,lon:-75.53},
-  {id:'wrightsville',n:'Wrightsville Beach',lat:34.21,lon:-77.79},{id:'nazare',n:'Nazaré',lat:39.60,lon:-9.08},
-  {id:'hossegor',n:'Hossegor',lat:43.66,lon:-1.45},{id:'oahu',n:'North Shore, Oahu',lat:21.66,lon:-158.05},
-  {id:'jbay',n:'Jeffreys Bay',lat:-34.05,lon:24.93},{id:'bells',n:'Bells Beach',lat:-38.37,lon:144.28}];
+const LOC0=[   // Amir's places (2026-12-07); each point is an open-sea cell of the wave model (checked: wave data)
+  {id:'herzliya',n:'Herzliya Marina',lat:32.16,lon:34.79},{id:'meganisi',n:'Meganisi',lat:38.62,lon:20.80},
+  {id:'fiskardo',n:'Fiskardo',lat:38.47,lon:20.60},{id:'assos',n:'Assos',lat:38.38,lon:20.44},
+  {id:'paros',n:'Paros',lat:37.09,lon:25.13},{id:'rhodes',n:'Rhodes',lat:36.45,lon:28.25},
+  {id:'cyprus',n:'Limassol',lat:34.66,lon:33.04}];
 let CFG={display:{brightness:75},nightMode:{automatic:false,startTime:'22:00',endTime:'07:00',brightness:10},
          clock:{home:'Cary, NC'},marine:{default:'herzliya',locations:LOC0}},SERVER=false,lastCfg='';
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
@@ -298,52 +300,50 @@ requestAnimationFrame(tick);
 
 // ---------- forecast page: one day, midnight to midnight in the clock's zone ----------
 let day=0;
-const X0=110,XW=580,DAYS=7;
+const X0=68,XW=664,DAYS=7;   // Amir's mock-up (2026-12-07): the columns x 68..732, the full round screen
 function dayBounds(off){const n=new Date();return[new Date(n.getFullYear(),n.getMonth(),n.getDate()+off)/1000,new Date(n.getFullYear(),n.getMonth(),n.getDate()+off+1)/1000]}
 function drawForecast(){
   const L=loc(actId),c=FC[actId],[d0,d1]=dayBounds(day),xt=t=>X0+XW*(t-d0)/(d1-d0),g=$('fc');
   $('fName').textContent=L.n;centre('fPin','fName',20);
-  $('fPin').setAttribute('y',120);
+  $('fPin').setAttribute('y',91);
   $('fDate').textContent=day==0?'TODAY':day==1?'TOMORROW':dstr(new Date(d0*1000));
   $('fPrev').setAttribute('display',day>0?'':'none');$('fNext').setAttribute('display',day<DAYS-1?'':'none');
   g.innerHTML='';
   if(!c){el('text',{x:400,y:400,class:'m','font-size':22},g,'no forecast yet');return}
-  // the same scales every day: from the whole forecast
-  const all=Object.values(c.h),wMax=Math.max(30,Math.ceil(Math.max(...all.map(o=>ok(o.ws)?o.ws:0))/10)*10),
+  // Amir's layout (2026-12-07, his clock.svg x2): wind and waves with their value at every 3 hours, the hours in a band
+  // between them, arrows only under each (+ the wave period); the same scales every day (from the whole forecast).
+  // A label that would cross the round edge is left out (as the mock-up's end cells).
+  const all=Object.values(c.h),wMax=Math.max(20,Math.ceil(Math.max(...all.map(o=>ok(o.ws)?o.ws:0))/5)*5),
         hMax=Math.max(2,Math.ceil(Math.max(...all.map(o=>ok(o.wh)?o.wh:0))));
-  // no background: the past is dimmed in the lines and arrows themselves
-  const T0=236,T1=622,now=Date.now()/1000,past=t=>day==0&&t<now-1800,op=t=>past(t)?.35:1;
+  const now=Date.now()/1000,past=t=>day==0&&t<now-1800,op=t=>past(t)?.35:1;
+  const fits=(x,y,w)=>Math.abs(x-400)+w/2<=Math.sqrt(Math.max(0,392*392-(y-400)**2))-8;
   const hrs=[];for(let t=d0;t<=d1;t+=3600)hrs.push([t,at(actId,t)]);
-  function chart(key,y0,y1,max,col,dig,unit,label){
-    el('line',{x1:X0,y1:y1,x2:X0+XW,y2:y1,stroke:'#2f434b','stroke-width':1.5},g);
-    el('text',{x:X0,y:y0-2,class:'m','font-size':15,'text-anchor':'start','letter-spacing':1.5},g,label);
+  const cols=[];for(let k=0;k<=8;k++)cols.push(d0+k*3*3600);
+  function chart(key,y0,y1,max,col,dig,fs,lift){
+    const yv=v=>y1-(y1-y0)*Math.min(v,max)/max;
     const path=keep=>{let d='',pen=false;hrs.forEach(([t,o])=>{const v=o[key];if(!ok(v)||!keep(t)){pen=false;return}
-      d+=(pen?'L':'M')+xt(t).toFixed(1)+' '+(y1-(y1-y0)*Math.min(v,max)/max).toFixed(1);pen=true});return d};
-    let pk=null;hrs.forEach(([t,o])=>{const v=o[key];if(ok(v)&&!past(t)&&(!pk||v>pk[2]))pk=[xt(t),y1-(y1-y0)*Math.min(v,max)/max,v]});
+      d+=(pen?'L':'M')+xt(t).toFixed(1)+' '+yv(v).toFixed(1);pen=true});return d};
     const dAll=path(()=>true);if(!dAll)return;
-    el('path',{d:dAll,fill:'none',stroke:col,'stroke-width':4,'stroke-linejoin':'round',opacity:day==0?.35:1},g);
-    if(day==0)el('path',{d:path(t=>t>=now-3600),fill:'none',stroke:col,'stroke-width':4,'stroke-linejoin':'round'},g);
-    // today: a dot on the line at now, with its value; the peak too when it is clear of it
-    let nx=null;
-    if(day==0){const o=at(actId,now),v=o[key];if(ok(v)){nx=xt(now);const ny=y1-(y1-y0)*Math.min(v,max)/max;
-      el('circle',{cx:nx,cy:ny,r:7,fill:col,stroke:'#132229','stroke-width':2.5},g);
-      const lx=Math.min(nx+12,X0+XW-50);
-      el('text',{x:lx,y:ny-14,fill:'#ede4d3','font-size':22,'font-weight':700,'text-anchor':'start'},g,num(v,dig)+unit)}}
-    if(pk&&(nx==null||Math.abs(pk[0]-nx)>110))el('text',{x:pk[0],y:pk[1]-11,fill:col,'font-size':20,'font-weight':700},g,num(pk[2],dig)+unit)}
-  if(day==0){const xn=xt(now);
-    el('line',{x1:xn,y1:T0,x2:xn,y2:T1,stroke:'#c5a16a','stroke-width':2.5},g);
-    el('text',{x:xn,y:T1+20,class:'b','font-size':13,'font-weight':700,'letter-spacing':1.5},g,'NOW')}
-  chart('ws',262,350,wMax,'#c5a16a',0,' kt','WIND');
-  chart('wh',452,540,hMax,'#83a6b1',1,' m','WAVES');
-  for(let k=0;k<8;k++){const t=d0+(3*k+1)*3600,o=at(actId,t),x=X0+XW*(3*k+1.5)/24,gk=el('g',{opacity:op(t+5400)},g);
-    if(ok(o.wdir)){el('use',{href:'#arr',x:x-10,y:360,width:20,height:24,transform:`rotate(${o.wdir+180} ${x} 372)`},gk);
-      el('text',{x,y:404,class:'m','font-size':17},gk,cmp(o.wdir))}
-    if(ok(o.wd)){el('use',{href:'#arr',x:x-10,y:550,width:20,height:24,transform:`rotate(${o.wd+180} ${x} 562)`},gk);
-      el('text',{x,y:594,class:'m','font-size':17},gk,cmp(o.wd))}
-    if(ok(o.wp))el('text',{x,y:614,class:'m','font-size':15},gk,num(o.wp,0)+'s')}
-  [0,6,12,18,24].forEach(h=>el('text',{x:X0+XW*h/24,y:228,class:'m','font-size':17},g,String(h).padStart(2,'0')));
+    el('path',{d:dAll,fill:'none',stroke:col,'stroke-width':4.4,'stroke-linejoin':'round','stroke-linecap':'round',opacity:day==0?.35:1},g);
+    if(day==0)el('path',{d:path(t=>t>=now-3600),fill:'none',stroke:col,'stroke-width':4.4,'stroke-linejoin':'round','stroke-linecap':'round'},g);
+    cols.forEach(t=>{const v=at(actId,t)[key];if(!ok(v))return;const x=xt(t),y=yv(v),o=op(t);
+      if(fits(x,y-lift,30))el('text',{x,y:y-lift,fill:col,'font-size':fs,'font-weight':600,opacity:o},g,num(v,dig))})}
+  el('text',{x:400,y:212,fill:'#c5a16a','font-size':20,'letter-spacing':4},g,'WIND · KT');
+  chart('ws',268,346,wMax,'#c5a16a',0,24,18);
+  chart('wh',478,548,hMax,'#83a6b1',1,20,14);
+  el('text',{x:400,y:674,fill:'#83a6b1','font-size':20,'letter-spacing':4},g,'WAVES · M');
+  // the hours, in a band between the two charts
+  el('rect',{x:26,y:408,width:748,height:48,rx:24,fill:'#243942'},g);
+  cols.forEach(t=>el('text',{x:xt(t),y:440,class:'t','font-size':20,opacity:op(t)},g,String(Math.round((t-d0)/3600)).padStart(2,'0')));
+  if(day==0){const xn=xt(now);el('line',{x1:xn,y1:250,x2:xn,y2:556,stroke:'#c5a16a','stroke-width':2,opacity:.7},g);
+    el('circle',{cx:xn,cy:432,r:5,fill:'#c5a16a'},g)}
+  // arrows: where it goes (no N/SE labels: Amir, the arrow is enough); the wave period
+  cols.forEach(t=>{const o=at(actId,t),x=xt(t),gk=el('g',{opacity:op(t)},g);
+    if(ok(o.wdir)&&fits(x,360,22))el('use',{href:'#arr',x:x-10,y:348,width:20,height:24,transform:`rotate(${o.wdir+180} ${x} 360)`},gk);
+    if(ok(o.wd)&&fits(x,572,22))el('use',{href:'#arr',x:x-10,y:560,width:20,height:24,transform:`rotate(${o.wd+180} ${x} 572)`},gk);
+    if(ok(o.wp)&&fits(x,620,30))el('text',{x,y:614,class:'t','font-size':20},gk,num(o.wp,0)+'s')});
   const air=hrs.map(([,o])=>o.air).filter(ok),sst=hrs.map(([,o])=>o.sst).filter(ok);
-  const tx=el('text',{x:400,y:694,'font-size':24},g);
+  const tx=el('text',{x:400,y:722,'font-size':24},g);
   el('tspan',{class:'m'},tx,'Air ');el('tspan',{class:'t'},tx,air.length?`${Math.round(Math.min(...air))}–${Math.round(Math.max(...air))}°`:'--');
   el('tspan',{class:'m',dx:28},tx,'Water ');el('tspan',{class:'t'},tx,sst.length?`${Math.round(sst.reduce((a,b)=>a+b)/sst.length)}°`:'--');
 }
@@ -511,9 +511,9 @@ function tap(x,y){const p=S.dataset.p;
   if(p=='clock')return go(y<448?'night':'forecast');
   if(p=='night')return go('clock');
   if(p=='forecast'){
-    if(y>110&&y<158&&x>180&&x<620)return go('list');
-    if(y>160&&y<212&&x>200&&x<330&&day>0){day--;return drawForecast()}
-    if(y>160&&y<212&&x>470&&x<600&&day<DAYS-1){day++;return drawForecast()}
+    if(y>84&&y<130&&x>180&&x<620)return go('list');           // the place (moved up: Amir's layout)
+    if(y>130&&y<186&&x>190&&x<330&&day>0){day--;return drawForecast()}
+    if(y>130&&y<186&&x>470&&x<610&&day<DAYS-1){day++;return drawForecast()}
     return go('clock')}
   if(p=='list'){
     if(y<150)return go('forecast');
