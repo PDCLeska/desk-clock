@@ -5,7 +5,7 @@ Serves the round screen's page, the phone setup page and the shared settings on 
   /screen          the round page (kiosk.sh shows it full screen)
   /setup           the phone page (the clock's Setup page shows its QR)
   /config          GET: all settings (JSON); POST: a part of them, merged and saved (config.json)
-  /backlight       POST ?mode=day|night: the screen at that mode's brightness; ?pct=N: a preview
+  /backlight       POST ?mode=day|night: the screen at that mode's brightness; ?off=1: off (night power button); ?pct=N: a preview
   /wifi            GET: network, state, address;  /wifi/scan: networks seen;  POST /wifi {ssid, password}: join
   /hotspot         POST ?on=1[&min=5]: the "Sea Clock" setup hotspot (10.42.0.1);  ?on=0: off, back on the Wi-Fi
   /state           a small JSON heartbeat: kiosk.sh waits for it at boot
@@ -93,17 +93,20 @@ def tidy():
 
 
 # ---- the backlight (the DSI screen's: /sys/class/backlight/*, group video, no sudo) ----
-def backlight(pct):
+def backlight(pct, off=False):
+    """Never fully 0 (a black screen looks broken), except off=True: the night clock's power button."""
     for d in glob.glob("/sys/class/backlight/*"):
         try:
             mx = int(open(os.path.join(d, "max_brightness")).read())
             with open(os.path.join(d, "brightness"), "w") as f:
-                f.write(str(max(1, round(mx * pct / 100))))
+                f.write(str(0 if off else max(1, round(mx * pct / 100))))
         except (OSError, ValueError):
             pass
 
 
 def apply_mode():
+    if MODE.get("off"):
+        return backlight(0, off=True)
     backlight(CFG["nightMode"]["brightness"] if MODE["m"] == "night" else CFG["display"]["brightness"])
 
 
@@ -499,8 +502,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(CFG)
         elif path == "/backlight":
             q = self.query()
-            if q.get("mode") in ("day", "night"):
-                MODE["m"] = q["mode"]
+            if q.get("off"):                     # the night clock's power button: off until a tap
+                MODE["off"] = True
+                apply_mode()
+            elif q.get("mode") in ("day", "night"):
+                MODE["m"], MODE["off"] = q["mode"], False
                 apply_mode()
             elif "pct" in q:
                 backlight(clamp(float(q["pct"]), 1, 100))

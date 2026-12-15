@@ -117,6 +117,9 @@ svg[data-p=night] .face{display:none}
     <rect x="0" y="0" width="800" height="800" fill="#000"/>
     <text id="nTime" x="400" y="440" font-size="200" font-weight="600" letter-spacing="-4" fill="#a52a24" opacity=".75">--:--</text>
     <text id="nDate" x="400" y="510" font-size="28" font-weight="600" letter-spacing="3" fill="#a52a24" opacity=".6">---</text>
+    <!-- the red power button (as the nightstand's): backlight right off; any tap brings the night clock back -->
+    <g id="nOff"><circle cx="400" cy="640" r="62" fill="#120302" stroke="#5a1712" stroke-width="2"/>
+      <path d="M400 608v30M378 618a32 32 0 1 0 44 0" fill="none" stroke="#b3261e" stroke-width="5" stroke-linecap="round"/></g>
   </g>
 
   <!-- ===== settings ===== -->
@@ -237,7 +240,8 @@ function push(part){merge(CFG,part);lastCfg=JSON.stringify(CFG);
 // the backlight: mode=day|night (the Pi sets that mode's brightness), or pct=N to preview
 let blMode=null;
 function bl(q){if(SERVER)fetch('/backlight?'+q,{method:'POST'}).catch(()=>{})}
-function blFor(p){const m=p=='night'?'night':'day';if(m!=blMode){blMode=m;bl('mode='+m)}}
+function blFor(p){const m=p=='night'?'night':'day';if(m!=blMode||dark){blMode=m;dark=false;bl('mode='+m)}}
+let dark=false;   // the night clock's power button: backlight off until a tap
 // the network (the Pi's), for the Wi-Fi and Setup pages
 let WIFI={ssid:null,state:'unknown',ip:null,signal:null};
 async function getWifi(){try{const r=await fetch('/wifi',{cache:'no-store'});if(r.ok){WIFI=await r.json();redraw();autoSetup()}}catch(e){}}
@@ -520,7 +524,9 @@ setInterval(()=>{const d=new Date(),m=d.getHours()*60+d.getMinutes(),N=CFG.night
 const near=(x,y,cx,cy,r)=>Math.hypot(x-cx,y-cy)<r;
 function tap(x,y){const p=S.dataset.p;
   if(p=='clock')return go(y<448?'night':'forecast');
-  if(p=='night')return go('clock');
+  if(p=='night'){if(dark){dark=false;return bl('mode=night')}     // a tap in the dark: the dim night clock again
+    if(near(x,y,400,640,80)){dark=true;return bl('off=1')}
+    return go('clock')}
   if(p=='forecast'){
     if(y>84&&y<130&&x>180&&x<620)return go('list');           // the place (moved up: Amir's layout)
     if(y>130&&y<186&&x>190&&x<330&&day>0){day--;return drawForecast()}
