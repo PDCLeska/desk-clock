@@ -8,6 +8,8 @@ Serves the round screen's page, the phone setup page and the shared settings on 
   /backlight       POST ?mode=day|night: the screen at that mode's brightness; ?off=1: off (night power button); ?pct=N: a preview
   /wifi            GET: network, state, address;  /wifi/scan: networks seen;  POST /wifi {ssid, password}: join
   /hotspot         POST ?on=1[&min=5]: the "Sea Clock" setup hotspot (10.42.0.1);  ?on=0: off, back on the Wi-Fi
+  /lights         GET: the lights page (WiZ bulbs, or demo ones while none are saved: lights.py)
+  /lights/find     GET: WiZ bulbs on the network;  POST /lights/set {id, on | dim}, /lights/alloff, /lights/blink {ip}
   /state           a small JSON heartbeat: kiosk.sh waits for it at boot
 Both the round page and the phone use the same config.json, so a change on one shows on the other.
 Wi-Fi passwords are never in config.json: NetworkManager keeps them.
@@ -25,6 +27,8 @@ import threading
 import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import lights
 
 PORT = int(os.environ.get("PORT", 8080))   # 8080 on the Pi; PORT=... to test elsewhere
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -48,6 +52,7 @@ DEFAULT = {
         {"id": "rhodes", "n": "Rhodes", "lat": 36.45, "lon": 28.25},
         {"id": "cyprus", "n": "Limassol", "lat": 34.66, "lon": 33.04}]},
     "setup": {"configured": False},
+    "lights": {"enabled": True, "list": []},             # WiZ bulbs [{mac, name, ip}], max 4; none: demo lights
 }
 LOCK = threading.Lock()
 
@@ -90,6 +95,7 @@ def clamp(v, lo, hi):
 def tidy():
     CFG["display"]["brightness"] = clamp(CFG["display"]["brightness"], 5, 100)
     CFG["nightMode"]["brightness"] = clamp(CFG["nightMode"]["brightness"], 1, 30)
+    lights.tidy(CFG["lights"])
 
 
 # ---- the backlight (the DSI screen's: /sys/class/backlight/*, group video, no sudo) ----
@@ -477,6 +483,15 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(wifi_state())
         elif path == "/wifi/scan":
             self.reply(wifi_scan())
+        elif path == "/lights":
+            page, changed = lights.states(CFG["lights"])
+            if changed:                                    # a bulb was found again at a new IP
+                with LOCK:
+                    save()
+            self.reply(page)
+        elif path == "/lights/find":
+            have = {l["mac"]: l["name"] for l in CFG["lights"]["list"]}
+            self.reply([{**b, "name": have.get(b["mac"])} for b in lights.discover()])
         elif path == "/state":
             self.reply({"ok": True, "up": round(time.time() - START)})
         elif path == "/join":
@@ -511,6 +526,15 @@ class Handler(BaseHTTPRequestHandler):
             elif "pct" in q:
                 backlight(clamp(float(q["pct"]), 1, 100))
             self.reply({"ok": True, "mode": MODE["m"]})
+        elif path == "/lights/set":
+            b = self.body()
+            self.reply(lights.set_light(CFG["lights"], str(b.get("id", "")), on=b.get("on"), dim=b.get("dim")))
+        elif path == "/lights/alloff":
+            lights.all_off(CFG["lights"])
+            self.reply({"ok": True})
+        elif path == "/lights/blink":
+            lights.blink(str(self.body().get("ip", "")))
+            self.reply({"ok": True})
         elif path == "/wifi":
             b = self.body()
             ssid, pw = str(b.get("ssid", "")), str(b.get("password", ""))
@@ -592,7 +616,7 @@ class Portal(Handler):
     """Port 80: the phone's "is there internet?" check (any address, since on the hotspot every name points here)
     gets the Wi-Fi page, so it opens by itself when the phone joins. Needs seaclock-portal.sh once (sudo).
     On the hotspot that page is the plain form (/join): phones' sign-in windows may not run the setup page's script."""
-    KNOWN = set(FILES) | {"/config", "/wifi", "/wifi/scan", "/state", "/join"}
+    KNOWN = set(FILES) | {"/config", "/wifi", "/wifi/scan", "/state", "/join", "/lights", "/lights/find"}
 
     def do_GET(self):
         if self.path.split("?")[0] in self.KNOWN:

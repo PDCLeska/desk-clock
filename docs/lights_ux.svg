@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1700 900" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <radialGradient id="face" cx="50%" cy="45%" r="55%">
+      <stop offset="0" stop-color="#1a2c33"/><stop offset=".75" stop-color="#132229"/><stop offset="1" stop-color="#0b151a"/></radialGradient>
+    <symbol id="bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </defs>
+  <rect width="1700" height="900" fill="#f4f1ea"/>
+
+  <!-- ===== the lights page (800 x 800 round), swipe right from the clock ===== -->
+  <g transform="translate(50 50)">
+    <circle cx="400" cy="400" r="400" fill="url(#face)"/>
+    <text x="400" y="128" text-anchor="middle" fill="#c5a16a" font-size="17" font-weight="700" letter-spacing="3">LIGHTS</text>
+    <!-- the rim dimmer for the chosen light: 225 deg to -45 deg (270 deg of arc), level 60 % -->
+    <path d="M145.4 654.6 A360 360 0 1 1 654.6 654.6" fill="none" stroke="#24363d" stroke-width="22" stroke-linecap="round"/>
+    <path d="M145.4 654.6 A360 360 0 0 1 563.4 79.2" fill="none" stroke="#d8bd8c" stroke-width="22" stroke-linecap="round"/>
+    <path d="M145.4 654.6 A360 360 0 0 1 563.4 79.2" fill="none" stroke="#c5a16a" stroke-width="40" opacity=".18" stroke-linecap="round"/>
+    <circle cx="563.4" cy="79.2" r="19" fill="#f1dcae" stroke="#132229" stroke-width="3"/>
+    <!-- the chosen light -->
+    <text x="400" y="300" text-anchor="middle" fill="#ede4d3" font-size="120" font-weight="600" letter-spacing="-2">60<tspan font-size="54" dx="6">%</tspan></text>
+    <text x="400" y="352" text-anchor="middle" fill="#d9cfbd" font-size="30" font-weight="500">Desk lamp</text>
+    <!-- the lights: tap = on / off and choose it -->
+    <g text-anchor="middle" font-size="20" font-weight="500">
+      <circle cx="250" cy="500" r="62" fill="#c5a16a" opacity=".95"/>
+      <circle cx="250" cy="500" r="72" fill="none" stroke="#f1dcae" stroke-width="3"/>
+      <use href="#bulb" x="220" y="468" width="60" height="60" stroke="#132229"/>
+      <text x="250" y="606" fill="#ede4d3">Desk lamp</text>
+      <circle cx="400" cy="500" r="62" fill="#c5a16a" opacity=".95"/>
+      <use href="#bulb" x="370" y="468" width="60" height="60" stroke="#132229"/>
+      <text x="400" y="606" fill="#ede4d3">Strip</text>
+      <circle cx="550" cy="500" r="62" fill="none" stroke="#5b6c70" stroke-width="3"/>
+      <use href="#bulb" x="520" y="468" width="60" height="60" stroke="#84999f"/>
+      <text x="550" y="606" fill="#84999f">Ceiling · off</text>
+    </g>
+    <!-- all off -->
+    <rect x="315" y="650" width="170" height="64" rx="32" fill="none" stroke="#c5a16a" stroke-width="2.5"/>
+    <text x="400" y="691" text-anchor="middle" fill="#c5a16a" font-size="22" font-weight="600">All off</text>
+  </g>
+
+  <!-- ===== how it works ===== -->
+  <g transform="translate(920 80)" fill="#2a2a2a" font-size="25">
+    <text font-size="34" font-weight="700" fill="#132229">Lights on the Sea Clock</text>
+    <g font-weight="700" fill="#8f7448" font-size="22"><text y="70">GET THERE</text><text y="230">USE</text><text y="500">BEHIND IT</text></g>
+    <text y="108">Swipe right on the clock (left is Settings).</text>
+    <text y="144">Back: swipe left, or by itself after 1 min.</text>
+    <text y="180" fill="#666">Off by default: shows only once a Govee key is set.</text>
+    <text y="268">1st tap on a light: choose it (gold ring). 2nd tap: on / off.</text>
+    <text y="304">Slide a finger along the rim: dims the chosen light</text>
+    <text y="340" fill="#666">  (the round screen's own dial; big, found half asleep).</text>
+    <text y="376">All off: every light, then back to the clock.</text>
+    <text y="412">Up to 4 lights on the page; the ones you pick.</text>
+    <text y="448" fill="#666">Night clock: lights stay out of the way (no buttons).</text>
+    <text y="538">The nightstand's govee.py as it is (Govee cloud, key).</text>
+    <text y="574">The key goes in on the phone page, never on the screen.</text>
+    <text y="610">The dimmer sends at most 2 a second (Govee is slow).</text>
+    <text y="646">The clock shows a tap at once, then checks each minute.</text>
+    <text y="682" fill="#666">Her own Govee account: her key, her lights.</text>
+  </g>
+</svg>

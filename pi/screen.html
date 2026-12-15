@@ -18,7 +18,7 @@ body{display:flex;align-items:center;justify-content:center}
 svg{width:800px;height:800px;display:block;font-family:Inter,"DejaVu Sans",sans-serif;-webkit-user-select:none;user-select:none}
 .t{fill:#ede4d3;font-weight:700}.l{fill:#d9cfbd;font-weight:500}.m{fill:#84999f;font-weight:500}.b{fill:#c5a16a}
 .pg{display:none}
-svg[data-p=clock] .p-clock,svg[data-p=forecast] .p-forecast,svg[data-p=list] .p-list,svg[data-p=setup] .p-setup,svg[data-p=night] .p-night,svg[data-p=settings] .p-settings,svg[data-p=wifi] .p-wifi,svg[data-p=display] .p-display,svg[data-p=nightset] .p-nightset,svg[data-p=picker] .p-picker{display:inline;animation:fade .3s ease}
+svg[data-p=clock] .p-clock,svg[data-p=forecast] .p-forecast,svg[data-p=list] .p-list,svg[data-p=setup] .p-setup,svg[data-p=night] .p-night,svg[data-p=settings] .p-settings,svg[data-p=wifi] .p-wifi,svg[data-p=display] .p-display,svg[data-p=nightset] .p-nightset,svg[data-p=picker] .p-picker,svg[data-p=lights] .p-lights,svg[data-p=lightset] .p-lightset{display:inline;animation:fade .3s ease}
 svg[data-p=night] .face{display:none}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 </style>
@@ -48,6 +48,7 @@ svg[data-p=night] .face{display:none}
   <symbol id="i-sun" viewBox="-16 -16 32 32" fill="#c5a16a" stroke="#c5a16a" stroke-width="2.5" stroke-linecap="round">
     <circle r="6"/><path d="M0 -14v4M0 10v4M-14 0h4M10 0h4M-10 -10l3 3M7 7l3 3M-10 10l3 -3M7 -7l3 -3"/></symbol>
   <symbol id="i-moon" viewBox="-16 -16 32 32"><path d="M4 -12a12 12 0 1 0 8 18a10 10 0 0 1 -8 -18z" fill="#c5a16a"/></symbol>
+  <symbol id="i-bulb" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></symbol>
   <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="#c5a16a" stroke-width="2.4" stroke-linejoin="round"><path d="M3 11L12 3l9 8M6 9v12h12V9"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="#ede4d3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></symbol>
   <!-- the one arrow: points where it goes (the label says where it comes from) -->
@@ -74,7 +75,7 @@ svg[data-p=night] .face{display:none}
       <path id="s1" fill="url(#seaFill)"/>
       <path id="s2g" fill="none" stroke="#c5a16a" stroke-width="10" opacity=".25" stroke-linejoin="round"/>
       <path id="s2" fill="none" stroke="#d8bd8c" stroke-width="3.5" stroke-linejoin="round"/>
-      <g id="floats" fill="#f3ead8"></g>
+      <g id="floats" fill="#f1dcae" stroke="#132229" stroke-width="1.6"></g>
     </g>
 
     <use id="dayIcon" href="#i-sun" x="0" y="532" width="26" height="26"/>
@@ -126,7 +127,7 @@ svg[data-p=night] .face{display:none}
   <g class="pg p-settings" text-anchor="middle">
     <path d="M196 98 l-11 11 l11 11" fill="none" stroke="#c5a16a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><text class="b" x="400" y="118" font-size="17" font-weight="700" letter-spacing="3">SETTINGS</text>
     <g id="sets"></g>
-    <text class="m" x="400" y="600" font-size="17">swipe right for the clock</text>
+    <text class="m" x="400" y="690" font-size="17">swipe right for the clock</text>
   </g>
 
   <!-- ===== wi-fi: what it is on; joining is on the phone ===== -->
@@ -177,6 +178,13 @@ svg[data-p=night] .face{display:none}
     <rect id="sBtn" x="285" y="584" width="230" height="56" rx="28" fill="#c5a16a" fill-opacity=".15" stroke="#c5a16a" stroke-width="2"/>
     <text id="sBtnT" class="b" x="400" y="620" font-size="21" font-weight="600">Start hotspot</text>
   </g>
+  <!-- ===== lights (swipe right on the clock): WiZ bulbs, or demo ones while none are saved ===== -->
+  <g class="pg p-lights" text-anchor="middle"><g id="lt"></g></g>
+  <!-- ===== settings > lights: the page on / off; bulbs are added on the phone ===== -->
+  <g class="pg p-lightset" text-anchor="middle">
+    <path d="M196 98 l-11 11 l11 11" fill="none" stroke="#c5a16a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><text class="b" x="400" y="118" font-size="17" font-weight="700" letter-spacing="3">LIGHTS</text>
+    <g id="lsG"></g>
+  </g>
   <!-- joining a network: the whole screen, no taps, until it is on (or not) -->
   <g id="joining" display="none" text-anchor="middle">
     <rect x="0" y="0" width="800" height="800" fill="url(#face)"/>
@@ -213,7 +221,7 @@ const LOC0=[   // Amir's places (2026-12-07); each point is an open-sea cell of 
   {id:'paros',n:'Paros',lat:37.09,lon:25.13},{id:'rhodes',n:'Rhodes',lat:36.45,lon:28.25},
   {id:'cyprus',n:'Limassol',lat:34.66,lon:33.04}];
 let CFG={display:{brightness:75},nightMode:{automatic:false,startTime:'22:00',endTime:'07:00',brightness:10},
-         clock:{home:'Cary, NC'},marine:{default:'herzliya',locations:LOC0}},SERVER=false,lastCfg='';
+         clock:{home:'Cary, NC'},marine:{default:'herzliya',locations:LOC0},lights:{enabled:true,list:[]}},SERVER=false,lastCfg='';
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
              set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 function merge(a,b){for(const k in b){if(b[k]&&typeof b[k]=='object'&&!Array.isArray(b[k])&&a[k]&&typeof a[k]=='object')merge(a[k],b[k]);else a[k]=b[k]}return a}
@@ -291,7 +299,7 @@ function drawClock(){
   $('stale').textContent=!c?'no sea data yet':age>1.5?`sea data ${Math.round(age)} h old`:'';
   amp=ok(f.wh)?5+Math.min(4,f.wh)*5:5;per=ok(f.wp)?f.wp:7;}
 let amp=8,per=7,tw=0,lastF=0;
-const K=2*Math.PI/200;
+const K=2*Math.PI/(+new URLSearchParams(location.search).get('wl')||300);   // wavelength px (test: ?wl=300)
 // y = A env sin(kx - wt); deep water: the groups (env) go at half the wave speed
 function yAt(x,t,y0,a,k,w,ph){const env=.72+.28*Math.sin(k/5*x-w/10*t+ph);return y0+a*env*Math.sin(k*x-w*t+ph)}
 // the water's own points go round in circles as the crest passes (Gerstner); x0 is where each one rests. Seen through the
@@ -300,7 +308,7 @@ function wpt(x0,t,y0,a,k,w,ph){const env=.72+.28*Math.sin(k/5*x0-w/10*t+ph),th=k
   return[x0-r*Math.cos(th),y0+r*Math.sin(th)]}
 function line(t,y0,a,k,w,ph){let d='';for(let x=60;x<=740;x+=6){const[X,Y]=wpt(x,t,y0,a,k,w,ph);d+=(d?'L':'M')+X.toFixed(1)+' '+Y.toFixed(1)}return d}
 const FX=[];for(let x=92;x<=708;x+=22)FX.push(x);
-$('floats').innerHTML=FX.map(()=>'<circle r="1.7"/>').join('');
+$('floats').innerHTML=FX.map(()=>'<circle r="3.6"/>').join('');
 function tick(ms){requestAnimationFrame(tick);const p=S.dataset.p;if(p!='clock'&&p!='night')return;
   const dt=ms-lastF;if(dt<33)return;lastF=ms;const d=new Date();
   const hm=fT.format(d),ds=dstr(d);
@@ -376,13 +384,13 @@ function drawList(){const g=$('rows');g.innerHTML='';
 
 // ---------- settings ----------
 const hdr=(y)=>y<150;   // the back arrow / title band
-const SROWS=[['Wi-Fi','wifi'],['Display','display'],['Night mode','nightset'],['Setup','setup']];
+const SROWS=[['Wi-Fi','wifi'],['Display','display'],['Night mode','nightset'],['Lights','lightset'],['Setup','setup']];
 function row(g,y,label,h=72){el('rect',{x:175,y,width:450,height:h,rx:h/2,fill:'#1d2f37','fill-opacity':.75},g);
   el('text',{x:208,y:y+h/2+9,class:'l','font-size':26,'text-anchor':'start'},g,label)}
 function chev(g,y){el('path',{d:`M582 ${y-11} l10 11 l-10 11`,fill:'none',stroke:'#c5a16a','stroke-width':3.5,'stroke-linecap':'round','stroke-linejoin':'round'},g)}
 function drawSettings(){const g=$('sets');g.innerHTML='';const N=CFG.nightMode;
   const val=[WIFI.ssid||({connected:'connected',connecting:'connecting…',disconnected:'not connected',hotspot:'hotspot on'}[WIFI.state]||'--'),
-             CFG.display.brightness+'%',N.automatic?`${N.startTime}–${N.endTime}`:'Off','phone'];
+             CFG.display.brightness+'%',N.automatic?`${N.startTime}–${N.endTime}`:'Off',ltLabel(),'phone'];
   SROWS.forEach(([n],i)=>{const y=170+i*92;row(g,y,n);
     el('text',{x:566,y:y+44,class:'m','font-size':20,'text-anchor':'end'},g,val[i]);chev(g,y+36)})}
 function drawWifi(){const st={connected:'Connected',connecting:'Connecting…',disconnected:'Not connected',hotspot:'Setup hotspot on'}[WIFI.state]||'--';
@@ -492,6 +500,65 @@ function qr(text){
   for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(!F[y][x]&&(x+y)%2==0)M[y][x]=!M[y][x];   // mask 0
   return M}
 
+// ---------- lights (swipe right on the clock): the Pi's /lights (WiZ bulbs, or demo ones while none are saved) ----------
+// 1st tap on a light chooses it, 2nd tap turns it on / off; a finger along the rim dims the chosen one (Amir, 2026-12-15)
+const LR=352,LA0=-135,LA1=135;
+let LT={enabled:true,demo:true,lights:[{id:'demo1',name:'Desk lamp',ok:true,on:true,dim:60},
+  {id:'demo2',name:'Strip',ok:true,on:true,dim:80},{id:'demo3',name:'Ceiling',ok:true,on:false,dim:100}]};
+let ltSel=null,ltDim=null,ltSent=0,ltT=null,ltHold=0;
+function ltLabel(){const L=CFG.lights||{};return L.enabled===false?'Off':(L.list||[]).length?`${L.list.length} light${L.list.length>1?'s':''}`:'Demo'}
+async function getLights(){try{const r=await fetch('/lights',{cache:'no-store'});const j=await r.json();   // elsewhere: the demo here
+  if(r.ok&&Date.now()>ltHold)LT=j}catch(e){}
+  redraw()}
+setInterval(()=>{if(S.dataset.p=='lights')getLights()},4000);
+function ltPost(path,body){ltHold=Date.now()+3000;if(SERVER)fetch(path,{method:'POST',body:JSON.stringify(body||{})}).catch(()=>{})}
+const ltX=(i,n)=>400+(i-(n-1)/2)*150,ltCur=()=>LT.lights.find(l=>l.id==ltSel);
+const ltArc=(a0,a1)=>{const[x0,y0]=pt(a0,LR),[x1,y1]=pt(a1,LR);return`M${400+x0} ${400+y0}A${LR} ${LR} 0 ${a1-a0>180?1:0} 1 ${400+x1} ${400+y1}`};
+const short=(t,n)=>t.length>n?t.slice(0,n-1)+'…':t;
+function drawLights(){const g=$('lt');g.innerHTML='';const L=LT.lights,n=L.length;
+  if(!ltCur())ltSel=n?L[0].id:null;const c=ltCur();
+  el('text',{x:400,y:128,class:'b','font-size':17,'font-weight':700,'letter-spacing':3},g,LT.demo?'LIGHTS · DEMO':'LIGHTS');
+  el('path',{d:ltArc(LA0,LA1),fill:'none',stroke:'#22343c','stroke-width':22,'stroke-linecap':'round'},g);
+  if(c&&c.ok){const v=ltDim??(c.dim||100),a=LA0+(LA1-LA0)*(v-10)/90,lit=c.on||ltDim!=null;
+    const k=el('g',{opacity:lit?1:.3},g);
+    el('path',{d:ltArc(LA0,Math.max(LA0+.5,a)),fill:'none',stroke:'#c5a16a','stroke-width':40,opacity:.18,'stroke-linecap':'round'},k);
+    el('path',{d:ltArc(LA0,Math.max(LA0+.5,a)),fill:'none',stroke:'#d8bd8c','stroke-width':22,'stroke-linecap':'round'},k);
+    const[x,y]=pt(a,LR);el('circle',{cx:400+x,cy:400+y,r:19,fill:'#f1dcae',stroke:'#132229','stroke-width':3},k);
+    if(lit){const t=el('text',{x:400,y:300,class:'t','font-size':120,'font-weight':600},g,v);el('tspan',{'font-size':54,dx:6},t,'%')}
+    else el('text',{x:400,y:290,class:'m','font-size':80,'font-weight':600},g,'Off')}
+  else if(c)el('text',{x:400,y:280,class:'m','font-size':40,'font-weight':600},g,'Not answering');
+  if(c)el('text',{x:400,y:352,class:'l','font-size':30},g,short(c.name,22));
+  if(c&&!c.ok)el('text',{x:400,y:392,class:'m','font-size':19},g,'is its wall switch off?');
+  L.forEach((l,i)=>{const x=ltX(i,n),on=l.ok&&l.on,b=el('g',{opacity:l.ok?1:.4},g);
+    if(on)el('circle',{cx:x,cy:500,r:62,fill:'#c5a16a'},b);
+    else el('circle',{cx:x,cy:500,r:62,fill:'none',stroke:'#5b6c70','stroke-width':3,'stroke-dasharray':l.ok?'':'8 8'},b);
+    if(l.id==ltSel)el('circle',{cx:x,cy:500,r:72,fill:'none',stroke:'#f1dcae','stroke-width':3},b);
+    el('use',{href:'#i-bulb',x:x-30,y:468,width:60,height:60,stroke:on?'#132229':'#84999f'},b);
+    el('text',{x,y:606,class:on?'l':'m','font-size':20},b,short(l.name,12))});
+  el('rect',{x:315,y:650,width:170,height:64,rx:32,fill:'none',stroke:'#c5a16a','stroke-width':2.5},g);
+  el('text',{x:400,y:691,class:'b','font-size':22,'font-weight':600},g,'All off')}
+function tapLights(x,y){const L=LT.lights,n=L.length;
+  for(let i=0;i<n;i++)if(near(x,y,ltX(i,n),500,72)){const l=L[i];
+    if(l.id!=ltSel){ltSel=l.id;return drawLights()}                  // 1st tap: choose it
+    if(!l.ok)return getLights();
+    l.on=!l.on;ltPost('/lights/set',{id:l.id,on:l.on});return drawLights()}   // 2nd tap: on / off
+  if(y>640&&y<724&&x>300&&x<500){L.forEach(l=>l.on=false);ltPost('/lights/alloff');drawLights();return go('clock')}}
+const rimVal=(x,y)=>{let a=Math.atan2(x-400,-(y-400))*180/Math.PI;a=Math.max(LA0,Math.min(LA1,a));return Math.round(10+90*(a-LA0)/(LA1-LA0))};
+function rimSend(){const c=ltCur();if(!c||ltDim==null)return;ltSent=Date.now();ltPost('/lights/set',{id:c.id,dim:ltDim})}
+function rimMove(v){const c=ltCur();if(!c||!c.ok||v==ltDim)return;ltDim=v;drawLights();   // at most ~6 a second to the bulb
+  clearTimeout(ltT);if(Date.now()-ltSent>160)rimSend();else ltT=setTimeout(rimSend,170)}
+function rimEnd(v){const c=ltCur();clearTimeout(ltT);if(!c||!c.ok){ltDim=null;return drawLights()}
+  ltDim=v;rimSend();c.dim=v;c.on=true;ltDim=null;drawLights()}
+function drawLightSet(){const g=$('lsG');g.innerHTML='';const L=CFG.lights||{},on=L.enabled!==false,lst=L.list||[];
+  row(g,160,'Lights page',66);
+  el('rect',{x:536,y:177,width:66,height:32,rx:16,fill:on?'#c5a16a':'#2f434b'},g);
+  el('circle',{cx:on?586:552,cy:193,r:13,fill:'#ede4d3'},g);
+  el('text',{x:400,y:266,class:'m','font-size':20},g,!on?'swipe right on the clock: nothing':lst.length?'swipe right on the clock':'no lights yet: the page shows demo lights');
+  if(lst.length)el('text',{x:400,y:302,class:'l','font-size':22},g,lst.map(l=>l.name).join(' · '));
+  qrBox(g,setupUrl()+'#lights',305,330,190);
+  el('text',{x:400,y:566,class:'l','font-size':22},g,'Add WiZ lights on your phone');
+  el('text',{x:400,y:598,class:'m','font-size':17},g,'same Wi-Fi as the clock')}
+
 // ---------- pages and touch ----------
 let lastIn=Date.now(),setupFrom='settings';
 function go(p){const from=S.dataset.p;S.dataset.p=p;lastIn=Date.now();
@@ -500,10 +567,11 @@ function go(p){const from=S.dataset.p;S.dataset.p=p;lastIn=Date.now();
   if(p=='list')drawList();
   if(p=='setup'&&from!='setup')setupFrom=['list','wifi','settings','clock'].includes(from)?from:'settings';
   if(['settings','wifi','setup'].includes(p))getWifi();
+  if(p=='lights'||p=='lightset')getLights();
   blFor(p);redraw()}
 function redraw(){const p=S.dataset.p;
   ({clock:drawClock,forecast:drawForecast,list:drawList,settings:drawSettings,wifi:drawWifi,display:drawDisplay,
-    nightset:drawNightSet,picker:drawPicker,setup:drawSetup}[p]||(()=>{}))()}
+    nightset:drawNightSet,picker:drawPicker,setup:drawSetup,lights:drawLights,lightset:drawLightSet}[p]||(()=>{}))()}
 setInterval(()=>{redraw();load(defId)},60e3);
 setInterval(()=>{const p=S.dataset.p;if(!['clock','night'].includes(p)&&!(p=='setup'&&WIFI.hotspot&&WIFI.hotspot.on)&&Date.now()-lastIn>60e3)go('clock')},1000);
 setInterval(pull,3000);
@@ -550,11 +618,16 @@ function tap(x,y){const p=S.dataset.p;
   if(p=='picker'){if(hdr(y))return go('nightset');
     if(y>640&&y<715&&x>290&&x<510){const t=`${String(((pk.h%24)+24)%24).padStart(2,'0')}:${String((((pk.m%12)+12)%12)*5).padStart(2,'0')}`;
       push({nightMode:{[pk.which]:t}});go('nightset')}return}
+  if(p=='lights')return tapLights(x,y);
+  if(p=='lightset'){if(hdr(y))return go('settings');
+    if(y>160&&y<226)return push({lights:{enabled:CFG.lights.enabled===false}});return}
   if(p=='setup'){if(hdr(y)){if(WIFI.hotspot&&WIFI.hotspot.auto)autoDismissed=true;return go(setupFrom)}
     const H=WIFI.hotspot||{};if(H.starting||hsWait)return;
     if(y>580&&y<645&&x>280&&x<520){const on=!H.on;$('sBtnT').textContent=on?'starting…':'stopping…';hotspot(on)}return}}
-const BACKS={settings:'clock',wifi:'settings',display:'settings',nightset:'settings',setup:null,picker:'nightset'};
+const BACKS={lightset:'settings',settings:'clock',wifi:'settings',display:'settings',nightset:'settings',setup:null,picker:'nightset'};
 function swipe(dx){const p=S.dataset.p;if(p=='clock'&&dx<0)return go('settings');
+  if(p=='clock'&&dx>0&&CFG.lights.enabled!==false)return go('lights');   // the lights: off in Settings = no swipe
+  if(p=='lights'&&dx<0)return go('clock');
   if(dx>0&&p in BACKS)go(BACKS[p]||setupFrom)}
 
 // touch and pointer both feed it (whichever comes first wins); a swipe is never a tap; drags: the list, the arc, the picker
@@ -563,13 +636,17 @@ const toSvg=(x,y)=>{const r=S.getBoundingClientRect();return[(x-r.left)*800/r.wi
 function down(x,y){if(joiningNow){p0=null;return}p0=[x,y,Date.now()];sc0=scroll;dragged=false;drag=null;lastIn=Date.now();const[sx,sy]=toSvg(x,y),p=S.dataset.p;
   if(p=='display'){const r=Math.hypot(sx-400,sy-400),a=Math.atan2(sx-400,-(sy-400))*180/Math.PI;
     if(r>220&&r<360&&a>A0-12&&a<A1+12&&!(sy<150&&sx<300))drag='arc'}
-  if(p=='picker'&&sy>170&&sy<630)drag=sx<400?'h':'m'}
+  if(p=='picker'&&sy>170&&sy<630)drag=sx<400?'h':'m';
+  if(p=='lights'){const r=Math.hypot(sx-400,sy-400),a=Math.atan2(sx-400,-(sy-400))*180/Math.PI;
+    if(r>290&&a>LA0-12&&a<LA1+12)drag='rim'}}
 function move(x,y){if(!p0)return;const dy=y-p0[1],k=800/S.getBoundingClientRect().height,[sx,sy]=toSvg(x,y),p=S.dataset.p;
   if(p=='list'&&Math.abs(dy)>10){dragged=true;scroll=sc0-dy*k;drawList()}
   if(drag=='arc'){dragged=true;const v=arcVal(sx,sy);if(v!=dv){dv=v;drawDisplay();bl('pct='+v)}}
+  if(drag=='rim'){dragged=true;rimMove(rimVal(sx,sy))}
   if(drag=='h'||drag=='m'){if(Math.abs(dy)>6)dragged=true;if(drag=='h')pk.dh=dy*k/IH;else pk.dm=dy*k/IH;drawPicker()}}
 function up(x,y){if(!p0)return;const dx=x-p0[0],dy=y-p0[1],dt=Date.now()-p0[2];p0=null;lastIn=Date.now();
   if(drag=='arc'){drag=null;if(dv!=null){const v=dv;dv=null;setBright(v)}else{const[sx,sy]=toSvg(x,y);setBright(arcVal(sx,sy))}return}
+  if(drag=='rim'){drag=null;const[sx,sy]=toSvg(x,y);rimEnd(ltDim??rimVal(sx,sy));return}
   if(drag=='h'||drag=='m'){pk.h=Math.round(pk.h-pk.dh);pk.m=Math.round(pk.m-pk.dm);pk.dh=pk.dm=0;drawPicker();drag=null;if(dragged)return}
   drag=null;if(dragged)return;
   if(Math.abs(dx)>60&&Math.abs(dx)>1.5*Math.abs(dy)&&dt<1200)return swipe(dx);

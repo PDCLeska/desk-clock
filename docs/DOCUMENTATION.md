@@ -388,3 +388,15 @@ first**, then it lifts off (checked in the CAD). Plastic test print: `cad/foot_t
 Studio keeps the engraving bit's centre 0.19 inside the outline at 0.35 deep (half the tip + the V; Amir's screenshot) and
 skips strokes under 0.39, so the letters are drawn 0.03 bolder all round (`GROW`; David needed 0.13). The text alone, same place on the sheet:
 `export/foot_cam/foot_brass_text.dxf`. The letters as the pocket cuts them: ![text pocket](foot_text_pocket.png)
+
+## 8. Lights on the clock (Amir, 2026-12-15): `pi/lights.py`
+**Philips WiZ** bulbs (sold in Israel; buy them there: US bulbs are 120 V), on the home Wi-Fi: no account, no key, no cloud
+(UDP 38899). Chosen over Govee (cloud key, slow) and Hue (needs the bridge).
+- **Clock:** swipe right on the clock = the lights page. 1st tap on a light chooses it, 2nd tap = on / off; a finger along the
+  rim dims the chosen one; **All off** = everything, then back to the clock. A bulb not answering is grey ("is its wall switch off?").
+  ![lights page](lights_ux.svg)
+- **Demo:** no lights saved = 3 pretend ones ("LIGHTS · DEMO"), to try the page. Settings -> Lights -> **Lights page** off = no swipe.
+- **Phone page, Lights:** Find lights (a broadcast), Blink (flashes it twice), Add (max 4), name, order. Kept by MAC in
+  `config.lights.list`; a bulb that moved IP (after a power cut) is found again by itself. ![setup flow](lights_setup_flow.svg)
+- **Before:** each bulb set up in the WiZ app on that Wi-Fi, with **"Allow local communication"** on.
+- Tested on the PC with a pretend bulb (on, off, dim, not answering); **not yet with a real WiZ bulb**.
