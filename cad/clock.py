@@ -13,6 +13,7 @@ from behind (4 x M4, Waveshare's drawing) through 4 tabs of the body's ledge int
 Machined 2D only.
 """
 import math
+import os
 from build123d import *
 
 TILT = 15.0                         # the screen leans back (nightstand)
@@ -40,6 +41,8 @@ TAB_T = 3.0                         # the tab = the ledge (5 with an M4 x 8)
 SCREEN_HOLE_D = 3.5
 M4_R, HEAD_D_M4, HEAD_T_M4 = 2.25, 7.0, 4.0   # DIN 912 socket head
 TAB_R = 4.5                         # the plate's lobe round each screen hole: 2.25 wall round the Ø4.5 (Amir: 3.75 would crack)
+USB_TAB_WALL = 0.6                  # the lobe by the screen's USB-C (Amir, 2026-12-11: 0.6, was 1.0): only 0.6 round the M4 hole on the side facing the plug
+                                    # (Amir, 2026-12-11: it got in the plug's way; elsewhere 2.25)
 TAB_FIL = 2.0                       # the lobes blend into the plate's edge (no sharp notch to crack from)
 BOARD = (89.0, 63.0, 50.0)          # driver board: Amir's scan, centred, corners at r ~50
 BOARD_D = (GLASS_D0 + 7.5, GLASS_D0 + 16.6)   # STEP: board front / back (parts) behind the glass's front
@@ -60,6 +63,8 @@ FRONT_T = GLASS_D0 + GLASS_T - T    # 0: the glass's back is flush with the wood
 LEDGE_R, LEDGE_T = 53.0, 3.0        # the body's ledge: the glass's back rests on r 53.. (+ 4 tabs), clear of the board's corners (r ~50)
 LEDGE_D = T + FRONT_T               # the ledge's front face
 CLEAR = 7.3                         # Pi's parts to the cover: depth 47 (Amir, 2026-12-01: +3 for the power cable's straight run; 2026-11-30: 44, the display ribbon's fold)
+COVER_PAD, COVER_CB_R, COVER_CB_D = 2.0, 3.1, 3.2   # the cover screws' heads (3 tall) hidden: 2 thicker round each
+COVER_SCREW_L = 6                   # (the bosses 2 shorter), counterbored Ø6.2 x 3.2 from the back; M3 x 6 (Amir, 2026-12-11)
 CT = 2.5                            # cover thickness
 D = PI_D[1] + PI_PARTS + CLEAR + CT # depth square to the face (face front to cover back)
 BOSS_R, BOSS_L, BOSS_PCD = 3.5, 10.0, 61.5   # r 58..65
@@ -72,28 +77,34 @@ HEAD_D_M3, HEAD_T_M3 = 5.5, 3.0     # M3 socket head
 # In the back cover, low left (moved up 6 from the placeholder), pointing straight back; the Pi's micro-USB is on
 # its TOP edge (the posts fix it that way round), so nothing is in its way. The cable needs 39 straight from the
 # jack's face before it bends (Amir): the jack stands 3 proud of the cover and the body is 3 deeper. Snug sleeve + epoxy.
-JACK = (14.33, 8.93, 23.3)
+JACK = (12.0, 6.33, 23.3)            # Amir, 2026-12-10: the cable's end is 12 x 6.33 (was 14.33 x 8.93, the old micro-USB
+                                    # cable's female end); the length is still the old one
 # Power through the SCREEN's USB-C (Amir, 2026-12-02): the micro-USB-to-USB-C cable gave nothing (no CC resistors for a
 # USB-C charger); the screen board's own USB-C works and feeds the Pi through the 4-pin lead. So the screen + Pi are turned
 # a quarter (SCREEN_ROT, clockwise seen from the back) to bring that port down to the bottom right (seen from the back), and
 # the jack (the female end of Amir's 2.09 in = 53 mm 90 deg USB-C cable, the nightstand's) sits straight behind it.
 SCREEN_ROT = 90.0                   # local (front view) degrees, counter-clockwise: the screen, its posts and the Pi
 SCREEN_USBC = (-28.2, 25.2, 7.6)    # Waveshare STEP, before the turn: the port's x, y centre, its length (opening at y + 3.8, up)
-PLUG_OUT = 4.5                      # the 90 deg plug's cable: ~4.5 out from the port's opening (to measure)
+PLUG_OUT = 4.5                      # the 90 deg plug's cable: ~4.5 out from the port's opening. Amir's head 4 x 9 (2026-12-08);
+                                    # his photo puts the head's middle within ~1 of this
 def turned(x, y, a=SCREEN_ROT):
     t = math.radians(a)
     return (x * math.cos(t) - y * math.sin(t), x * math.sin(t) + y * math.cos(t))
 USBC_OPEN = turned(SCREEN_USBC[0], SCREEN_USBC[1] + SCREEN_USBC[2] / 2)          # the port's opening, turned: (-29.0, -28.2)
 JACK_C = turned(SCREEN_USBC[0], SCREEN_USBC[1] + SCREEN_USBC[2] / 2 + PLUG_OUT)  # the jack straight behind the plug's cable
 CABLE_L = 53.0                      # Amir's 90 deg cable, 2.09 in overall
-JACK_R, JACK_OUT, JACK_WALL = 2.0, 3.0, 2.0
-JACK_HOLE = (14.7, 9.35)            # the sleeve's hole (Amir, 2026-12-01): slides in easily, epoxy fills it
+JACK_R, JACK_OUT, JACK_WALL = 1.5, 3.0, 2.0
+JACK_HOLE = (13.37, 7.75)           # the sleeve's hole: 0.5 bigger on each side (Amir, 2026-12-12; was 12.37 x 6.75), epoxy fills it
+SLEEVE_H = 5.4                      # the sleeve's height inside the cover: 1/3 of the 16.2 it was (Amir, 2026-12-12)
 JACK_RUN = 39.0                     # was: the micro-USB cable needed 39 straight from the face (Amir, 2026-12-01)
 KEY_R = 2.0                         # a 2.5 hex key / ball driver along the screw, with room (Ø4)
 
-# ---------------------------------------------------------------- brass foot (3 mm sheet, Carvera), world frame
-FOOT_W, FOOT_L, FOOT_H = 52.0, 92.0, 3.0   # Amir, 2026-11-30: his brass is a 100 x 200 x 3 sheet. The swept foot again (52 wide
+# ---------------------------------------------------------------- brass foot (4 mm brass, Carvera), world frame
+FOOT_W, FOOT_L, FOOT_H = 52.0, 92.0, 3.0   # FOOT_H: under the clock. Amir, 2026-11-30: his brass is a 100 x 200 x 3 sheet. The swept foot again (52 wide
 #   behind the body, out to a toe), 92 long; under the body (not seen) it runs the sheet's full 100 to the left
+FOOT_T = 4.0                         # his brass measures 4 (2026-12-12): the part under the clock is FACED down to FOOT_H = 3 (Amir's idea), so
+#   it fits the printed groove (3.25) with no gap under the clock; GLUED, no holes (Amir, same day)
+FOOT_STEP = 0.6                      # the full 4 starts this far behind the clock's back: the cover tilts out past it, and room for the glue-up
 FOOT_XL = -20.0                      # the hidden part's left edge: the face's round edge is < 3 above the table only to x -20 (Amir's view: -42 showed)
 FOOT_TOE_X = -42.0                   # Amir's "sweeping curve" (2026-11-29): behind the body the brass sweeps out left to a toe
 FOOT_TOE_R = 7.0                     #   under the round side; the toe's round (5-8: GPT via Amir)
@@ -103,24 +114,25 @@ FOOT_CR = 3.0                        # back-right corner rounded (Amir, 2026-11-
 FOOT_CH = 0.5                        # 45 deg V-bit chamfer round the top edges (Amir, 2026-11-29)
 # engraved on the part out behind (Amir, 2026-11-29), his layout: 2 quote lines right-aligned, the source small at
 # the bottom left. (text, height, side, y): logical Hebrew; reversed when drawn (the CAD's text runs left to right)
-FOOT_TEXT = (("…יש גל אחד שהוא שלי", 5.4, 0, 4.0, True),  # Amir, 2026-12-07 (his picture): 2 lines centred, slanted,
-             ("וחתיכת שמיים", 5.4, 0, -3.5, True))           # no source; the dots at the first line's start (right)
+FOOT_TEXT = (("יש גל אחד שהוא שלי", 5.4, 1, 4.0, False),  # Amir, 2026-12-12: upright, right-aligned, no dots (2026-12-07: slanted, centred),
+             ("וחתיכת שמיים", 5.4, 1, -3.5, False))           # no source
 FOOT_TEXT_A = (("״ואני יודעת שבים", 5.4, 1, 8.0, True),   # was (2026-11-29 .. 12-07): the quote right-aligned + the source
                ("יש גל אחד שהוא שלי״", 5.4, 1, 0.5, True),
                ("לאה שבת, חתיכת שמיים —", 2.55, -1, -12.0, False))
 FOOT_TEXT_B = (("״קופצים במים כוכבים״", 4.8, 0, 5.0, True),   # option B (Amir, 2026-11-30): Alon Olearchik, "Galim Galim"
                ("אלון אולארצ׳יק · גלים גלים", 2.9, -1, -9.0, False))
-FOOT_FONT = "C:/Windows/Fonts/david.ttf"
+FOOT_FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts", "GveretLevin-Regular.ttf")   # handwriting (Amir, 2026-12-12; was David), free: OFL
 FOOT_TEXT_W = 42.5                   # the block's width (foot 52: chamfers + R3 + margins)
 FOOT_TEXT_TOP = 17.0                 # the block's centre behind the body's back: the top line ~6 from it, seen only if you look (Amir, 2026-11-30)
-FOOT_ENGRAVE = 0.15                  # deep, the engraving bit (as the face), reads from behind
+FOOT_ENGRAVE = 0.35                  # deep: a pocket with the engraving bit, as his Shiri bookmark (Amir, 2026-12-12; was 0.15 on the line)
 FOOT_SCREWS_X = (FOOT_X0 + 13.0, FOOT_X0 + FOOT_W - 13.0)
+# NOT USED since 2026-12-12 (glued); kept because the printed body has the posts.
 # foot screws FROM THE TOP (Amir, 2026-12-01; was: from below into inserts, the heads 1.5 under the brass): M3 x 12 socket
 # heads on the floor posts inside the body, through the plastic, into an M3 thread milled in the brass (1 mm end mill
 # to Ø2.5, then the M3 thread mill d2). Driven with a 2.5 L-key from the back, cover off: its short leg goes straight
 # down (19 free above the left head, under the Pi; 27 above the right one), the long leg out the back.
 FOOT_TAP_D = 2.5                     # the brass hole the thread mill threads (M3 x 0.5)
-FOOT_SCREW_L = 12                    # M3 x 12: through the post (9.25) + 2.75 into the 3 mm brass, the tip 0.25 above its bottom
+FOOT_SCREW_L = 12                    # M3 x 12: through the post (9.25, the brass pulled up to the groove's roof) + 2.75 into the 3 mm
 FOOT_POST_TOP = FOOT_H + 9.5         # the floor post the head sits on
 FOOT_FRONT_GAP = 10.0                # behind the face's back bottom edge: the glass's bottom edge (z ~8.5) is in front of the housing
 FLOOR_T = 2.5                        # the body's flat bottom
@@ -205,26 +217,41 @@ def body_l():
     for (x, y) in SCREEN_HOLES:                                  # lobes round the screen's back holes
         plate += Pos(x, y) * Circle(TAB_R)
     plate = fillet([v for v in plate.vertices() if abs(math.hypot(v.X, v.Y) - LEDGE_R) < 0.5], TAB_FIL)
+    hx, hy = min(SCREEN_HOLES, key=lambda h: math.hypot(h[0] - USBC_OPEN[0], h[1] - USBC_OPEN[1]))
+    a = math.pi / 2                                 # the plug block stands straight ABOVE the hole (up the clock), its
+                                                    # end 2 from the head (Amir's photos, 2026-12-11; the side was wrong)
+    off = M4_R + USB_TAB_WALL
+    plate -= Circle(LEDGE_R) & (Pos(hx + (off + 20) * math.cos(a), hy + (off + 20) * math.sin(a)) * Rot(0, 0, math.degrees(a)) * Rectangle(40, 60))
     bosses = None
     for a in BOSS_A:                                             # cover bosses, full length from the plate to the cover
         bb = Pos(*polar(BOSS_PCD, a)) * Circle(BOSS_R)
         bosses = bb if bosses is None else bosses + bb
-    b += prism(plate, LEDGE_D, LEDGE_D + LEDGE_T) + prism(bosses & outline(WALL + 0.01), LEDGE_D + LEDGE_T - 0.5, D - CT)
+    b += prism(plate, LEDGE_D, LEDGE_D + LEDGE_T) + prism(bosses & outline(WALL + 0.01), LEDGE_D + LEDGE_T - 0.5, D - CT - COVER_PAD)
     for (x, y) in SCREEN_HOLES:
         b -= Pos(x, y) * prism(Circle(M4_R), LEDGE_D - 1, LEDGE_D + TAB_T + 1)
     for a in BOSS_A:                                             # inserts from the back (upright in the print)
-        b -= Pos(*polar(BOSS_PCD, a)) * prism(Circle(INS_UP_R), D - CT - INS_UP_D, D - CT + 0.1)
+        b -= Pos(*polar(BOSS_PCD, a)) * prism(Circle(INS_UP_R), D - CT - COVER_PAD - INS_UP_D, D - CT - COVER_PAD + 0.1)
     return b
+
+
+def cover_pads(e=0.0):
+    """The cover's pads round its screws (e > 0: grown, the room the body leaves for them)."""
+    p = None
+    for a in BOSS_A:
+        q = prism(Pos(*polar(BOSS_PCD, a)) * Circle(BOSS_R + 1.0 + e) & outline(WALL + FIT - e), D - CT - COVER_PAD - e, D - CT + 0.1)
+        p = q if p is None else p + q
+    return p
 
 
 def cover_l():
     c = prism(outline(WALL + FIT), D - CT, D)
+    c += cover_pads()                                            # pads on the bosses: the heads sink into them
     for a in BOSS_A:
-        c -= Pos(*polar(BOSS_PCD, a)) * prism(Circle(M3_R), D - CT - 1, D + 1)
+        c -= Pos(*polar(BOSS_PCD, a)) * prism(Circle(M3_R), D - CT - COVER_PAD - 1, D + 1)
+        c -= Pos(*polar(BOSS_PCD, a)) * prism(Circle(COVER_CB_R), D - COVER_CB_D, D + 1)
     for i in range(5):                                           # vents over the Pi
         c -= prism(Pos(-10.25, -16.0 + i * 8.0) * SlotCenterToCenter(36.0, 3.0), D - CT - 1, D + 1)
-    jl = JACK[2]
-    d_end = D + JACK_OUT - jl + 1.6                              # the jack's cable end stands 1.6 out of the sleeve
+    d_end = D - CT - SLEEVE_H
     c += prism(jack_sk(JACK_WALL, JACK_HOLE), d_end, D - CT + 0.1)
     c -= prism(jack_sk(0, JACK_HOLE), d_end - 1, D + 1)
     return c
@@ -232,7 +259,8 @@ def cover_l():
 
 def jack_sk(e, size=JACK):
     w, h = size[:2]
-    return Pos(*JACK_C) * RectangleRounded(w + 2 * e, h + 2 * e, JACK_R + e)
+    return Pos(*JACK_C) * Rot(0, 0, SCREEN_ROT) * RectangleRounded(w + 2 * e, h + 2 * e, JACK_R + e)   # turned with the
+    # screen: its long side along the plug's width, as the cable lies (Amir's photo, 2026-12-08); was flat
 
 
 def jack_l():
@@ -314,27 +342,31 @@ def bottom_parts():
             CenterArc((cx, cy), rt, 90, 125)
             Bezier(p0, (p0[0] + L0 * t0[0], p0[1] + L0 * t0[1]), (x0f, yb0 + L1), (x0f, yb0))   # tangent at both ends
         make_face()
-    foot = extrude(fs.sketch, FOOT_H)
+    foot = extrude(fs.sketch, FOOT_T)
     vz = foot.edges().filter_by(Axis.Z)
     foot = fillet(vz.filter_by_position(Axis.Y, fy1 - 0.01, fy1 + 0.01).filter_by_position(Axis.X, x1f - 0.01, x1f + 0.01), FOOT_CR)
     foot = chamfer(foot.edges().group_by(Axis.Z)[-1], FOOT_CH)  # top edges: the part seen from the back
+    foot -= wbox(-200, 200, -100, foot_step_y(), FOOT_H, FOOT_T + 1)   # faced under the clock
     yc = back_y_at(FOOT_H) + FOOT_TEXT_TOP                       # close behind the body
     xc = FOOT_X0 + FOOT_W / 2
     for txt, h, side, y, it in FOOT_TEXT:                             # turned 180: reads standing behind the clock
         sk = Text(txt[::-1], font_size=h, font_path=FOOT_FONT, font_style=FontStyle.ITALIC if it else FontStyle.REGULAR,
                   align=(Align.MAX if side > 0 else Align.MIN if side < 0 else Align.CENTER, Align.CENTER))   # side 0: centred
         sk = Pos(side * FOOT_TEXT_W / 2, y) * sk
-        foot -= Pos(xc, yc, FOOT_H - FOOT_ENGRAVE) * Rot(0, 0, 180) * extrude(sk, FOOT_ENGRAVE + 0.1)
+        foot -= Pos(xc, yc, FOOT_T - FOOT_ENGRAVE) * Rot(0, 0, 180) * extrude(sk, FOOT_ENGRAVE + 0.1)
     yb = (fy0 + min(fy1, back_y_at(FOOT_H))) / 2                 # foot screws: mid-way along the part under the body
-    holes_b, holes_f = None, None
+    holes_b = None                                               # (the printed body keeps its 2 posts and holes, unused now)
     for x in FOOT_SCREWS_X:
         tr = M3_R                                                # clearance through the post; on its side in the print: teardrop, tip up (to the back)
         td = Circle(tr) + Polygon((-tr * 0.7071, tr * 0.7071), (0, tr * 1.4142), (tr * 0.7071, tr * 0.7071), (0, 0), align=None)
         hb = Pos(x, yb, FOOT_H - 0.1) * extrude(td, FOOT_POST_TOP - FOOT_H + 1)
-        hf = Pos(x, yb, -1) * Cylinder(FOOT_TAP_D / 2, FOOT_H + 2, align=(Align.CENTER, Align.CENTER, Align.MIN))   # threaded M3
         holes_b = hb if holes_b is None else holes_b + hb
-        holes_f = hf if holes_f is None else holes_f + hf
-    return floor, housing, groove, foot - holes_f, holes_b, yb
+    return floor, housing, groove, foot, holes_b, yb
+
+
+def foot_step_y():
+    """World y where the brass goes from 3 (under the clock) to its full 4."""
+    return back_y_at(FOOT_T) + FOOT_STEP
 
 
 def back_y_at(z):
@@ -359,10 +391,10 @@ def parts():
     below = wbox(-200, 200, -200, 200, -100, 0)
     floor, housing, groove, foot, holes_b, yb = bottom_parts()
     body = world(body_l()) + floor + housing
-    body = body - groove - holes_b - below
+    body = body - groove - holes_b - below - world(cover_pads(FIT))   # the low pad (240) sinks into the foot's housing
     cover = world(cover_l()) - groove - below                  # one notch: the brass foot passes under it
     return {"face": world(face_l()), "screen": world(screen_l()), "screws": world(screws_l()), "pi": world(pi_l()), "jack": world(jack_l()),
-            "body": body, "cover": cover, "foot": foot, "footscrews": foot_screws_l(yb)}
+            "body": body, "cover": cover, "foot": foot}
 
 
 def check(P):
@@ -402,39 +434,13 @@ def check(P):
         ok &= hit < 0.01
         print(f"  M4 at ({x:+.1f}, {y:+.1f}): key from the back {'clear' if hit < 0.01 else f'hits {hit:.1f} mm3'}  {flag(hit < 0.01)}")
     # screw lengths: each must reach into its insert (4 long) and stop short of the hole's bottom
-    for name, L, through, hole in (("cover", 8, CT, INS_UP_D),):
+    for name, L, through, hole in (("cover", COVER_SCREW_L, CT + COVER_PAD - COVER_CB_D, INS_UP_D),):
         reach = L - through
         good = min(reach, INSERT_L) >= 3.0 and reach <= hole - 0.3
         ok &= good
         print(f"  {name} screws M3 x {L}: {reach:.1f} past the part, {min(reach, INSERT_L):.1f} of thread in the {INSERT_L:.0f} long "
               f"insert, {hole - reach:.1f} short of the {hole:.0f} deep hole's bottom  {flag(good)}")
-    # foot screws from the top: through the post, into the brass thread, not out below it
-    through = FOOT_POST_TOP - FOOT_H
-    reach = FOOT_SCREW_L - through
-    good = 2.0 <= reach <= FOOT_H - 0.1
-    ok &= good
-    print(f"  foot screws M3 x {FOOT_SCREW_L} from the top: {through:.2f} through the post, {reach:.2f} into the {FOOT_H:.0f} mm brass "
-          f"({reach / 0.5:.0f} threads), the tip {FOOT_H - reach:.2f} above its bottom  {flag(good)}")
-    # their L-key: the short leg straight down (room above the head), the long leg out the back
-    fy0_, fy1_ = foot_y(); yb_ = (fy0_ + min(fy1_, back_y_at(FOOT_H))) / 2
-    top = FOOT_POST_TOP + HEAD_T_M3
-    for x in FOOT_SCREWS_X:
-        z = top
-        while z < top + 60:
-            sl = Pos(x, yb_, z) * Cylinder(3.0, 1, align=(Align.CENTER, Align.CENTER, Align.MIN))
-            if (P["body"] & sl).volume > 0.01:
-                break
-            z += 1
-        leg = Pos(x, yb_, top + 8) * Rot(-90, 0, 0) * Cylinder(1.6, 80, align=(Align.CENTER, Align.CENTER, Align.MIN))
-        out = (P["body"] & leg).volume < 0.05
-        over = [k for k in ("screen", "pi", "jack") if (P[k] & Pos(x, yb_, top) * Cylinder(3.0, z - top, align=(Align.CENTER, Align.CENTER, Align.MIN))).volume > 0.01
-                or (P[k] & leg).volume > 0.05]
-        good = z - top >= 18 and out
-        ok &= good
-        # with the screen turned (2026-12-02) the Pi sits over the left one: the foot goes on BEFORE the screen
-        print(f"  foot screw x {x:.0f}: {z - top:.0f} free above the head in the empty body (a 2.5 L-key's short leg ~18), "
-              f"the long leg {'out the back clear' if out else 'blocked'}  {flag(good)}"
-              + (f"; the {' + '.join(over)} over it: screw the foot on before the screen" if over else "; reachable with the screen in"))
+    print(f"  foot glued: {FOOT_T} brass, {FOOT_H} under the clock in the {FOOT_H + FOOT_FIT} groove; the full {FOOT_T} starts {FOOT_STEP} behind the cover")
     rho = {"face": 0.70e-3, "body": 1.27e-3 * 0.45, "cover": 1.27e-3 * 0.45, "foot": 8.5e-3}   # maple, PETG (~45 % solid), brass
     extra = {"screen": 75.0, "pi": 25.0}                                                       # g, estimates
     m = {k: P[k].volume * v for k, v in rho.items()} | extra
@@ -443,10 +449,9 @@ def check(P):
     X = sum(m[k] * c[k].X for k in m) / M
     Y = sum(m[k] * c[k].Y for k in m) / M
     Zc = sum(m[k] * c[k].Z for k in m) / M
-    yf = to_world(0, -R, T)[1]                                   # front support: the face's back bottom edge
     print("  mass: " + ", ".join(f"{k} {m[k]:.0f} g" for k in m) + f"; total {M:.0f} g")
-    print(f"  centre of mass x {X:.1f}, y {Y:.1f}, z {Zc:.1f}: {X:.1f} in from the left tipping point (x 0)  {flag(X >= 8)}; "
-          f"{Y - yf:.1f} behind the front support (y {yf:.1f}), {fy1 - Y:.1f} in front of the foot's back  {flag(Y - yf >= 10)}")
+    print(f"  centre of mass x {X:.1f}, y {Y:.1f}, z {Zc:.1f}: {Y - fy0:.1f} behind the brass's front edge (y {fy0:.1f}), "
+          f"{fy1 - Y:.1f} in front of its back  {flag(Y - fy0 >= 10)}")
     # a push on the screen's centre, square to the glass, tips it back over the foot's back edge
     top = to_world(0, 0, 0)
     g = 9.81e-3
@@ -455,7 +460,7 @@ def check(P):
     from scipy.spatial import ConvexHull
     import numpy as np
     bot = P["foot"].faces().sort_by(Axis.Z)[0].outer_wire()
-    pts = [(v.X, v.Y) for v in bot.positions([i / 200 for i in range(200)])] + [(0, yf), (R - CR, yf)]
+    pts = [(v.X, v.Y) for v in bot.positions([i / 200 for i in range(200)])] + [(0, to_world(0, -R, T)[1]), (R - CR, to_world(0, -R, T)[1])]
     pts = np.array(pts); hv = pts[ConvexHull(pts).vertices]
     side = min(abs((X - a[0]) * (b[1] - a[1]) - (Y - a[1]) * (b[0] - a[0])) / np.hypot(*(b - a))
                for a, b in zip(hv, np.roll(hv, -1, axis=0)))

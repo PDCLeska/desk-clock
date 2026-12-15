@@ -317,10 +317,18 @@ def join(ssid, pw):
         HOT["busy"] = True
         until, auto = HOT["until"], HOT["auto"]
         hotspot_off(rejoin=False)
-        time.sleep(2)
-        nm("dev", "wifi", "rescan", timeout=15)
-        time.sleep(4)
-        ok, out = connect(ssid, pw)
+        ok, out = False, ""
+        for i in range(20):                     # a saved profile for it may join by itself: keep it, never delete it
+            st = wifi_state()                   # (2026-12-14: it joined leska, then connect() deleted it and failed)
+            if st["state"] == "connected" or (st["state"] == "disconnected" and i >= 6):
+                break
+            time.sleep(1)
+        if st["state"] == "connected" and st["ssid"] == ssid:
+            ok = True
+        else:
+            nm("dev", "wifi", "rescan", timeout=15)
+            time.sleep(4)
+            ok, out = connect(ssid, pw)
         HOT["busy"] = False
         if ok:
             joined(ssid)
@@ -380,10 +388,24 @@ def retry_known():
     hotspot_on(None, auto=True)
 
 
-def boot_check(wait=90):
-    """At boot: no Wi-Fi within 90 s (none saved: at once) -> the setup hotspot, the clock opens its Setup page."""
+def nm_ready(wait=60):
+    """NetworkManager answering and done with its start-up (at boot the app can start before it: nmcli then
+    lists no saved networks, and the clock went to its hotspot while it was joining leska, 2026-12-14)."""
     t0 = time.time()
-    while saved_wifi() and time.time() - t0 < wait:
+    while time.time() - t0 < wait:
+        rc, out = nm("-t", "-f", "RUNNING,STARTUP", "general")
+        if rc == 0 and out.startswith("running") and "starting" not in out:
+            return True
+        time.sleep(2)
+    return False
+
+
+def boot_check(wait=90):
+    """At boot: no Wi-Fi within 90 s (none saved: after 20 s) -> the setup hotspot, the clock opens its Setup page.
+    Joining (a saved network being tried) counts as not yet: keep waiting."""
+    nm_ready()
+    t0 = time.time()
+    while time.time() - t0 < (wait if saved_wifi() else 20):
         if wifi_state()["state"] == "connected":
             return
         time.sleep(5)

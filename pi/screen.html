@@ -28,8 +28,11 @@ svg[data-p=night] .face{display:none}
 <defs>
   <radialGradient id="face" cx="50%" cy="45%" r="55%">
     <stop offset="0" stop-color="#1a2c33"/><stop offset=".75" stop-color="#132229"/><stop offset="1" stop-color="#0b151a"/></radialGradient>
-  <linearGradient id="seaFill" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#c5a16a" stop-opacity=".42"/><stop offset=".6" stop-color="#1d3a44" stop-opacity=".14"/><stop offset="1" stop-color="#1d3a44" stop-opacity="0"/></linearGradient>
+  <!-- the water under the line: even along it (fixed in space, fading only below the lowest trough). Was a gradient on the
+       shape's own box: gold under each crest, dark in the troughs, so bright blobs rode along (Amir, 2026-12-08: it looked
+       like the shape moving, not a wave passing) -->
+  <linearGradient id="seaFill" gradientUnits="userSpaceOnUse" x1="0" y1="504" x2="0" y2="532">
+    <stop offset="0" stop-color="#c5a16a" stop-opacity=".16"/><stop offset="1" stop-color="#1d3a44" stop-opacity="0"/></linearGradient>
   <linearGradient id="fade" x1="0" y1="0" x2="1" y2="0">
     <stop offset=".1" stop-color="#fff" stop-opacity="0"/><stop offset=".3" stop-color="#fff"/><stop offset=".7" stop-color="#fff"/><stop offset=".9" stop-color="#fff" stop-opacity="0"/></linearGradient>
   <mask id="seaMask" maskUnits="userSpaceOnUse" x="0" y="0" width="800" height="800"><rect x="0" y="436" width="800" height="96" fill="url(#fade)"/></mask>
@@ -71,6 +74,7 @@ svg[data-p=night] .face{display:none}
       <path id="s1" fill="url(#seaFill)"/>
       <path id="s2g" fill="none" stroke="#c5a16a" stroke-width="10" opacity=".25" stroke-linejoin="round"/>
       <path id="s2" fill="none" stroke="#d8bd8c" stroke-width="3.5" stroke-linejoin="round"/>
+      <g id="floats" fill="#f3ead8"></g>
     </g>
 
     <use id="dayIcon" href="#i-sun" x="0" y="532" width="26" height="26"/>
@@ -286,7 +290,13 @@ let amp=8,per=7,tw=0,lastF=0;
 const K=2*Math.PI/200;
 // y = A env sin(kx - wt); deep water: the groups (env) go at half the wave speed
 function yAt(x,t,y0,a,k,w,ph){const env=.72+.28*Math.sin(k/5*x-w/10*t+ph);return y0+a*env*Math.sin(k*x-w*t+ph)}
-function line(t,y0,a,k,w,ph){let d='';for(let x=80;x<=720;x+=8)d+=(d?'L':'M')+x+' '+yAt(x,t,y0,a,k,w,ph).toFixed(1);return d}
+// the water's own points go round in circles as the crest passes (Gerstner); x0 is where each one rests. Seen through the
+// floats (Amir, 2026-12-08: a line that only slides reads as a shape moving, not a wave passing through the water)
+function wpt(x0,t,y0,a,k,w,ph){const env=.72+.28*Math.sin(k/5*x0-w/10*t+ph),th=k*x0-w*t+ph,r=a*env;
+  return[x0-r*Math.cos(th),y0+r*Math.sin(th)]}
+function line(t,y0,a,k,w,ph){let d='';for(let x=60;x<=740;x+=6){const[X,Y]=wpt(x,t,y0,a,k,w,ph);d+=(d?'L':'M')+X.toFixed(1)+' '+Y.toFixed(1)}return d}
+const FX=[];for(let x=92;x<=708;x+=22)FX.push(x);
+$('floats').innerHTML=FX.map(()=>'<circle r="1.7"/>').join('');
 function tick(ms){requestAnimationFrame(tick);const p=S.dataset.p;if(p!='clock'&&p!='night')return;
   const dt=ms-lastF;if(dt<33)return;lastF=ms;const d=new Date();
   const hm=fT.format(d),ds=dstr(d);
@@ -295,6 +305,7 @@ function tick(ms){requestAnimationFrame(tick);const p=S.dataset.p;if(p!='clock'&
   $('secPtr').setAttribute('transform',`rotate(${(d.getSeconds()+d.getMilliseconds()/1000)*6})`);
   tw+=Math.min(dt,100)/1000;const w=2*Math.PI/per,front=line(tw,494,amp,K,w,0),back=line(tw,482,amp*.65,K*.8,w*Math.sqrt(.8),2);
   $('s2').setAttribute('d',front);$('s2g').setAttribute('d',front);$('s1').setAttribute('d',front+'L720 532L80 532Z');
+  [...$('floats').children].forEach((c,i)=>{const[X,Y]=wpt(FX[i],tw,494,amp,K,w,0);c.setAttribute('cx',X.toFixed(1));c.setAttribute('cy',Y.toFixed(1))});
   $('s4').setAttribute('d',back);$('s3').setAttribute('d',back+'L720 532L80 532Z')}
 requestAnimationFrame(tick);
 
@@ -557,13 +568,20 @@ function up(x,y){if(!p0)return;const dx=x-p0[0],dy=y-p0[1],dt=Date.now()-p0[2];p
   drag=null;if(dragged)return;
   if(Math.abs(dx)>60&&Math.abs(dx)>1.5*Math.abs(dy)&&dt<1200)return swipe(dx);
   if(Math.hypot(dx,dy)<20){const[sx,sy]=toSvg(x,y);tap(sx,sy)}}
+// ?rot= turns the picture clockwise (the screen's mounting: 90 since the turn for its USB-C, 2026-12-08); the compositor
+// stays untransformed, so each touch is turned back here before anything reads it (taps, swipes and drags alike)
+const ROT=((+new URLSearchParams(location.search).get('rot')||0)%360+360)%360;
+if(ROT)S.style.transform=`rotate(${ROT}deg)`;
+const unrot=(x,y)=>{if(!ROT)return[x,y];const cx=innerWidth/2,cy=innerHeight/2,a=ROT*Math.PI/180,u=x-cx,v=y-cy;
+  return[cx+u*Math.cos(a)+v*Math.sin(a),cy-u*Math.sin(a)+v*Math.cos(a)]};
+const D=(f,x,y)=>f(...unrot(x,y));
 let viaTouch=false;
-addEventListener('touchstart',e=>{viaTouch=true;const t=e.changedTouches[0];down(t.clientX,t.clientY)},{passive:true});
-addEventListener('touchmove',e=>{const t=e.changedTouches[0];move(t.clientX,t.clientY)},{passive:true});
-addEventListener('touchend',e=>{const t=e.changedTouches[0];up(t.clientX,t.clientY)},{passive:true});
-addEventListener('pointerdown',e=>{if(e.pointerType!='touch'&&!viaTouch)down(e.clientX,e.clientY)});
-addEventListener('pointermove',e=>{if(e.pointerType!='touch'&&!viaTouch)move(e.clientX,e.clientY)});
-addEventListener('pointerup',e=>{if(e.pointerType!='touch'&&!viaTouch)up(e.clientX,e.clientY)});
+addEventListener('touchstart',e=>{viaTouch=true;const t=e.changedTouches[0];D(down,t.clientX,t.clientY)},{passive:true});
+addEventListener('touchmove',e=>{const t=e.changedTouches[0];D(move,t.clientX,t.clientY)},{passive:true});
+addEventListener('touchend',e=>{const t=e.changedTouches[0];D(up,t.clientX,t.clientY)},{passive:true});
+addEventListener('pointerdown',e=>{if(e.pointerType!='touch'&&!viaTouch)D(down,e.clientX,e.clientY)});
+addEventListener('pointermove',e=>{if(e.pointerType!='touch'&&!viaTouch)D(move,e.clientX,e.clientY)});
+addEventListener('pointerup',e=>{if(e.pointerType!='touch'&&!viaTouch)D(up,e.clientX,e.clientY)});
 
 // start: the defaults now, the Pi's settings as soon as they come; test hooks
 {const q=new URLSearchParams(location.search);if(q.get('day'))day=+q.get('day');

@@ -57,7 +57,11 @@ Nothing designed or bought yet. Code: https://github.com/PDCLeska/desk-clock
    90 deg USB-C cable, the nightstand's): 37 from the port to the jack's face. **Only the back cover changes; the body is the
    same** (the 4 screen bolts sit every 90 deg; the ledge is a full ring). The port's place is from Waveshare's STEP:
    measure it on the real screen. The Pi now sits over the left foot screw: **screw the foot on before the screen.** The
-   picture and the touch are turned 90 deg in software (to do on the Pi). ![power via the screen](power_via_screen.png)
+   picture and the touch are turned 90 deg in software (2026-12-08: `ROT=90` in `pi/kiosk.sh`, the page turns itself
+   clockwise and turns each touch back; on the Pi). ![power via the screen](power_via_screen.png)
+   2026-12-08, Amir's photo of the real fit (head 4 x 9): the plug's head sits on the model's cable line (within ~1), so
+   the port's place holds; the jack hole is **turned too** (tall seen from the back, as the cable's female end lies; it
+   was still flat). ![jack turned](jack_turned.jpg)
 
 **E. Not modelled yet:** the DSI ribbon's path; the screen's power wires (if any); the power cable inside; the Pi's
 heat (5 vents: check its temperature closed up).
@@ -344,3 +348,43 @@ and real places (GMRT depth data, as the backgammon coaster; `PLACES`): real, bu
 ![real places](topo_options.png)
 Next: Amir picks A / B / C (or a new seed); then the V-bit 2D Contour paths (DXF, setup 2) and a test on the
 blank's ends.
+
+**2026-12-11 (Amir): body reprint.** The jack's end is **12 x 6.33** (hole 12.37 x 6.75, his clearance; the 4 x 9 was the
+plug head at the screen). The ledge lobe by the screen's USB-C keeps only **1.0 round the M4 hole on the plug's side**
+(`USB_TAB_WALL`). The cover screws' heads (3 tall) are **hidden**: the bosses are 2 shorter, the cover 2 thicker round
+each screw (pads), counterbored Ø6.2 x 3.2; **M3 x 6** now. ![lobe and heads](usb_lobe_cover_heads.png)
+
+**2026-12-12 (Amir):** jack hole 0.5 bigger on each side: **13.37 x 7.75** (was 12.37 x 6.75). The lobe's flat is
+**0.6** past the M4 hole and on its **top**, under the plug (a first version had it on the inner side: wrong). With the
+plug at the jack's place in the CAD it clears the flat by only 0.45, and its corner just meets the M4 head (3.4 from the
+bolt's centre, the head's radius is 3.5). ![lobe](usb_lobe_square.png)
+The jack's sleeve is **5.4** tall inside the cover (`SLEEVE_H`), 1/3 of the 16.2 it was (Amir, 2026-12-12).
+
+**2026-12-12 (Amir): the printed cover's hole came out too large; no reprint.** `cad/usb_sleeve.py`: a sleeve that goes 5
+into the hole from outside, with a base (3 past the hole, 1.5 thick) glued on the cover's outside. Three openings, 0.4 / 0.5
+/ 0.6 smaller on each side: 12.57 x 6.95, 12.37 x 6.75, 12.17 x 6.55 (1 / 2 / 3 dots on the glue side). STLs in
+`export/usb_sleeve/`. ![sleeve](usb_sleeve.png)
+Amir's own version (2026-12-12): **nothing goes into the hole** (he expects only ~0.2 round the plug); a collar stands 12 out (was 3)
+of the back, on the same glued base (the plug must be pushed out 9 more to be flush): `usb_collar_*.stl`; all six in one print: `usb_all6.stl`, same three openings. ![collar](usb_collar.png)
+
+**2026-12-12 (Amir): the brass measures 4.0; the part under the clock is FACED to 3 (his idea), and it is GLUED: no holes.**
+It fits the printed body's groove (3.25) with no gap under the clock. The full 4 starts 0.6 behind the back cover. The body keeps
+its 2 screw posts, unused. Foot 220 g, total 410 g.
+**CNC: four cuts, one setup, `cad/footcam.py` -> `export/foot_cam/foot_brass.dxf`** (replaces foot_top.dxf and thread_test.dxf).
+The 100 x 200 sheet, zero at its front-left corner, Z zero on the brass. The foot is turned 180 deg into that corner (2 from
+both edges; Amir: save the brass): from x 105.2 on the sheet stays whole, and the curve's hollow is open to it. Settings:
+Makera Studio's own for brass, 12000 rpm:
+| # | Layer | Path | Depth | Bit | feed / plunge / per pass |
+|---|---|---|---|---|---|
+| 1 | text | **2D Pocket**, as his Shiri bookmark (Amir); **Gveret Levin** handwriting (Amir, 2026-12-12; `cad/fonts/`, Google Fonts, OFL), right-aligned, no dots | 0 -> 0.35 | engraving 30 deg x 0.2 (metal) | 300 / 100 / 0.1, step-over 0.1 |
+| 2 | chamfer | 2D Contour ON the line | 0.5 | V-bit 90 deg | 500 / 200 / 0.1 |
+| 3 | facing | 2D Pocket | 0 -> 1.0 | 3.175 x 12 flat (metal) | 300 / 100 / 0.1, step-over 2 |
+| 4 | outline | 2D Contour OUTSIDE, 4 tabs at `tabs` | 0 -> 4.1 | 3.175 x 12 | 300 / 100 / 0.1 |
+
+The left and front edges are cut open, so nothing holds the foot there: tape + CA (or double-sided tape) under it on the MDF,
+clamps on the leftover. Checked by cutting the file on a 0.05 grid against the model. ![brass CAM](foot_brass_cam.png)
+**Glue:** only to the body, never the back cover. With the brass in, the cover does not come straight back: **its top comes out
+first**, then it lifts off (checked in the CAD). Plastic test print: `cad/foot_test.py` -> `export/foot_test/foot_test_print.stl`.
+Studio keeps the engraving bit's centre 0.19 inside the outline at 0.35 deep (half the tip + the V; Amir's screenshot) and
+skips strokes under 0.39, so the letters are drawn 0.03 bolder all round (`GROW`; David needed 0.13). The text alone, same place on the sheet:
+`export/foot_cam/foot_brass_text.dxf`. The letters as the pocket cuts them: ![text pocket](foot_text_pocket.png)

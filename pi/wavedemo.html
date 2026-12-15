@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- Wave look options for the clock page, side by side on the round screen (2026-12-01). Tap: calm / rough.
+     Back to /screen by itself after 5 minutes. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=800,height=800">
+<title>Desk clock</title>
+<style>
+@font-face{font-family:Inter;src:url(fonts/inter-latin-wght-normal.woff2) format("woff2");font-weight:100 900}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none;touch-action:none}
+body{display:flex;align-items:center;justify-content:center}
+svg{width:min(100vw,100vh);height:min(100vw,100vh);display:block;font-family:Inter,sans-serif}
+</style>
+</head>
+<body>
+<svg id="S" viewBox="0 0 800 800" xmlns="http://www.w3.org/2000/svg">
+<defs>
+  <radialGradient id="face" cx="50%" cy="45%" r="55%">
+    <stop offset="0" stop-color="#1a2c33"/><stop offset=".75" stop-color="#132229"/><stop offset="1" stop-color="#0b151a"/></radialGradient>
+  <linearGradient id="seaFill" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#c5a16a" stop-opacity=".42"/><stop offset=".6" stop-color="#1d3a44" stop-opacity=".14"/><stop offset="1" stop-color="#1d3a44" stop-opacity="0"/></linearGradient>
+  <linearGradient id="fade" x1="0" y1="0" x2="1" y2="0">
+    <stop offset=".1" stop-color="#fff" stop-opacity="0"/><stop offset=".3" stop-color="#fff"/><stop offset=".7" stop-color="#fff"/><stop offset=".9" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <clipPath id="round"><circle cx="400" cy="400" r="400"/></clipPath>
+</defs>
+<g clip-path="url(#round)">
+  <circle cx="400" cy="400" r="400" fill="url(#face)"/>
+  <text x="400" y="118" fill="#c5a16a" font-size="17" font-weight="700" letter-spacing="3" text-anchor="middle">WAVE LOOK</text>
+  <text id="sea" x="400" y="150" fill="#84999f" font-size="19" text-anchor="middle">calm 0.9 m · 6 s</text>
+  <g id="bands"></g>
+  <text x="400" y="700" fill="#84999f" font-size="17" text-anchor="middle">tap: calm / rough</text>
+</g>
+</svg>
+<script>
+const NS='http://www.w3.org/2000/svg',$=i=>document.getElementById(i);
+function el(t,a,p,txt){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;p.appendChild(e);return e}
+const SEAS=[{h:.9,T:6,n:'calm 0.9 m · 6 s'},{h:2.5,T:10,n:'rough 2.5 m · 10 s'}];let si=0;
+const K=2*Math.PI/200;
+// three looks; each returns the points of one row: f(t, y0, a, k, w, ph)
+const LOOKS=[
+  {n:'A  as now',f:(t,y0,a,k,w,ph)=>{const P=[];for(let x=80;x<=720;x+=6){const env=.72+.28*Math.sin(k/5*x-w/10*t+ph);P.push([x,y0+a*env*Math.sin(k*x-w*t+ph)])}return P}},
+  {n:'B  sets',f:(t,y0,a,k,w,ph)=>{const P=[];for(let x=80;x<=720;x+=6){const g=Math.sin(k/6*x-w/12*t+ph),env=.12+.88*Math.pow(Math.max(0,g),1.4);
+    P.push([x,y0+a*1.25*env*Math.sin(k*x-w*t+ph)])}return P}},
+  {n:'C  sets, sharp crests',f:(t,y0,a,k,w,ph)=>{const P=[];for(let s=40;s<=760;s+=4){const g=Math.sin(k/6*s-w/12*t+ph),env=.12+.88*Math.pow(Math.max(0,g),1.4),
+    th=k*s-w*t+ph,A=a*1.25*env,Q=.9;   // Gerstner: the water moves in circles, crests gather and sharpen
+    const x=s+Q*A*Math.cos(th),y=y0-A*Math.sin(th);if(x>=80&&x<=720)P.push([x,y])}return P}}];
+const B=$('bands'),rows=LOOKS.map((L,i)=>{const y0=250+i*150,g=el('g',{},B);
+  const m=el('mask',{id:'m'+i,maskUnits:'userSpaceOnUse',x:0,y:0,width:800,height:800},g);el('rect',{x:0,y:y0-60,width:800,height:110,fill:'url(#fade)'},m);
+  const w=el('g',{mask:`url(#m${i})`},g),bk=el('g',{opacity:.55},w);
+  const r={y0,s3:el('path',{fill:'url(#seaFill)'},bk),s4:el('path',{fill:'none',stroke:'#8f7448','stroke-width':3},bk),
+    s1:el('path',{fill:'url(#seaFill)'},w),s2g:el('path',{fill:'none',stroke:'#c5a16a','stroke-width':10,opacity:.25,'stroke-linejoin':'round'},w),
+    s2:el('path',{fill:'none',stroke:'#d8bd8c','stroke-width':3.5,'stroke-linejoin':'round'},w)};
+  el('text',{x:400,y:y0-48,fill:'#ede4d3','font-size':20,'font-weight':600,'text-anchor':'middle'},g,L.n);return r});
+const d=P=>P.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join('');
+let t=0,last=0;
+function frame(ms){requestAnimationFrame(frame);const dt=ms-last;if(dt<33)return;last=ms;t+=Math.min(dt,100)/1000;
+  const S=SEAS[si],amp=5+Math.min(4,S.h)*5,w=2*Math.PI/S.T;
+  LOOKS.forEach((L,i)=>{const r=rows[i],y=r.y0+10,f=L.f(t,y,amp,K,w,0),b=L.f(t,y-12,amp*.65,K*.8,w*Math.sqrt(.8),2);
+    const fd=d(f),bd=d(b);r.s2.setAttribute('d',fd);r.s2g.setAttribute('d',fd);r.s1.setAttribute('d',fd+`L720 ${r.y0+50}L80 ${r.y0+50}Z`);
+    r.s4.setAttribute('d',bd);r.s3.setAttribute('d',bd+`L720 ${r.y0+50}L80 ${r.y0+50}Z`)})}
+requestAnimationFrame(frame);
+const flip=()=>{si^=1;$('sea').textContent=SEAS[si].n};
+addEventListener('pointerdown',flip);addEventListener('touchstart',e=>{e.preventDefault();flip()},{passive:false});
+if(location.port=='8080')setTimeout(()=>location.href='/screen?rot=0',5*60e3);   // on the clock only
+</script>
+</body>
+</html>
