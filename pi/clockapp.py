@@ -10,6 +10,8 @@ Serves the round screen's page, the phone setup page and the shared settings on 
   /hotspot         POST ?on=1[&min=5]: the "Sea Clock" setup hotspot (10.42.0.1);  ?on=0: off, back on the Wi-Fi
   /lights         GET: the lights page (WiZ bulbs, or demo ones while none are saved: lights.py)
   /lights/find     GET: WiZ bulbs on the network;  POST /lights/set {id, on | dim}, /lights/alloff, /lights/blink {ip}
+  Place: config clock {home, auto, tz}: automatic by the network's public address, or picked on the phone; the tz
+                   goes to Chromium through the file ./tz (kiosk.sh)
   /state           a small JSON heartbeat: kiosk.sh waits for it at boot
 Both the round page and the phone use the same config.json, so a change on one shows on the other.
 Wi-Fi passwords are never in config.json: NetworkManager keeps them.
@@ -42,7 +44,7 @@ DEFAULT = {
     "wifi": {"autoReconnect": True},
     "display": {"brightness": 75},                       # %, 5..100
     "nightMode": {"automatic": False, "startTime": "22:00", "endTime": "07:00", "brightness": 10},   # 1..30
-    "clock": {"home": "Cary, NC"},                       # the time zone is the Pi's own
+    "clock": {"home": "Cary, NC", "auto": True, "tz": ""},   # auto: place and time zone by the network (IP)
     "marine": {"default": "herzliya", "locations": [
         {"id": "herzliya", "n": "Herzliya Marina", "lat": 32.16, "lon": 34.79},
         {"id": "meganisi", "n": "Meganisi", "lat": 38.62, "lon": 20.80},     # Amir's places (2026-12-07)
@@ -352,6 +354,90 @@ def join(ssid, pw):
     return None, f"joining {ssid}: the clock leaves the hotspot now"
 
 
+# ---- the clock's place and time zone (Amir 2026-12-17: it stayed on Cary in Tel Aviv) ----
+# Automatic: looked up by the network's public address on each new network (and every 6 h); or picked on the phone.
+# The time zone reaches the page through kiosk.sh: Chromium is started with TZ=<the tz file> (no sudo needed);
+# a change restarts Chromium.
+TZFILE = os.path.join(HERE, "tz")
+ZONES = "/usr/share/zoneinfo"
+PLACE = {"net": None, "at": 0, "again": True}
+
+
+def zone_ok(tz):
+    if not isinstance(tz, str) or not tz or ".." in tz or tz.startswith("/"):
+        return False
+    return os.path.isfile(os.path.join(ZONES, tz)) if os.path.isdir(ZONES) else "/" in tz   # (no zoneinfo: a test PC)
+
+
+def set_tz(tz):
+    """The page's time zone; True if it changed (Chromium restarted: kiosk.sh starts it again with the new TZ)."""
+    if not zone_ok(tz):
+        return False
+    try:
+        old = open(TZFILE).read().strip()
+    except OSError:
+        old = ""
+    if tz == old:
+        return False
+    with open(TZFILE, "w") as f:
+        f.write(tz + "\n")
+    print(f"time zone {old or '(the Pi’s own)'} -> {tz}", flush=True)
+    if PORT == 8080:
+        subprocess.run(["pkill", "-x", "chromium"], check=False)
+    return True
+
+
+def where():
+    """The place of the network's public address: (name, tz) or None. Two free services, no key."""
+    import urllib.request
+    for url in ("http://ip-api.com/json/?fields=status,city,region,country,countryCode,timezone",
+                "https://ipapi.co/json/"):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "sea-clock"}), timeout=8) as r:
+                j = json.load(r)
+        except (OSError, ValueError):
+            continue
+        city, tz = j.get("city"), j.get("timezone")
+        cc = j.get("countryCode") or j.get("country_code")
+        region = j.get("region_code") if "region_code" in j else j.get("region")
+        country = j.get("country_name") or j.get("country")
+        if city and zone_ok(tz):
+            return (f"{city}, {region}" if cc == "US" and region else f"{city}, {country}" if country else city), tz
+    return None
+
+
+def place_now():
+    found = where()
+    if not found:
+        return False
+    name, tz = found
+    with LOCK:
+        if not CFG["clock"].get("auto", True):
+            return True
+        if CFG["clock"].get("tz") != tz:            # the city by address is often a nearby one (Cary -> Winston-
+            CFG["clock"].update(home=name, tz=tz)  # Salem): the name changes only with the time zone
+            save()
+            print(f"place by the network: {name} ({tz})", flush=True)
+    set_tz(tz)
+    return True
+
+
+def place_watch():
+    """Automatic place: on each new network, every 6 h, and when automatic is switched on."""
+    if CFG["clock"].get("tz"):
+        set_tz(CFG["clock"]["tz"])                  # the tz file lost or older than config.json
+    while True:
+        st = wifi_state()
+        net = (st["ssid"] or "wired") if st["state"] == "connected" else None
+        if net and CFG["clock"].get("auto", True) and (PLACE["again"] or net != PLACE["net"]
+                                                       or time.time() - PLACE["at"] > 6 * 3600):
+            if place_now():
+                PLACE.update(net=net, at=time.time(), again=False)
+            else:
+                time.sleep(105)                     # no internet yet: ask again in 2 min
+        time.sleep(15)
+
+
 JOINED = {"ssid": None, "at": 0}       # the last network joined: the clock shows "Connected" for a moment
 FAILED = {"ssid": None, "at": 0}       # the last that failed: "Could not join"
 JOINING = {"ssid": None}               # joining now: the clock shows "Connecting" and takes no taps
@@ -509,12 +595,20 @@ class Handler(BaseHTTPRequestHandler):
         self.phone_seen()
         path = self.path.split("?")[0]
         if path == "/config":
+            b = self.body()
+            c = b.get("clock") if isinstance(b.get("clock"), dict) else {}
+            if "tz" in c and not zone_ok(c["tz"]):
+                c.pop("tz")
             with LOCK:
-                merge(CFG, self.body())
+                merge(CFG, b)
                 tidy()
                 save()
                 apply_mode()
                 self.reply(CFG)
+            if c.get("auto"):
+                PLACE["again"] = True                # switched on: look it up now
+            if c.get("tz"):
+                set_tz(c["tz"])
         elif path == "/backlight":
             q = self.query()
             if q.get("off"):                     # the night clock's power button: off until a tap
@@ -646,6 +740,7 @@ if __name__ == "__main__":
     threading.Thread(target=hotspot_watch, daemon=True).start()
     if os.path.exists("/sys/class/net"):
         threading.Thread(target=boot_check, daemon=True).start()
+        threading.Thread(target=place_watch, daemon=True).start()
     srv = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
     print(f"desk clock page on :{PORT}", flush=True)
     srv.serve_forever()

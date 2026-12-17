@@ -400,3 +400,18 @@ skips strokes under 0.39, so the letters are drawn 0.03 bolder all round (`GROW`
   `config.lights.list`; a bulb that moved IP (after a power cut) is found again by itself. ![setup flow](lights_setup_flow.svg)
 - **Before:** each bulb set up in the WiZ app on that Wi-Fi, with **"Allow local communication"** on.
 - Tested on the PC with a pretend bulb (on, off, dim, not answering); **not yet with a real WiZ bulb**.
+
+## 9. Place and time zone (Amir, 2026-12-17: on a new network in Tel Aviv it stayed on Cary)
+- Was: the clock's name was typed by hand and the time was the Pi's own time zone (America/New_York), so a move
+  changed nothing.
+- Now (`pi/clockapp.py`, config `clock {home, auto, tz}`):
+  - **Automatic** (on by default): on each new network, and every 6 h, the clock looks up its public address
+    (ip-api.com, then ipapi.co as a fallback; both free, no key). If the time zone changed, it takes the city name
+    and the zone. Within the same zone the name stays: the city from an address is often a nearby one (Cary showed
+    as Winston-Salem).
+  - **On the phone** (Setup → Clock): pick a place by name (Open-Meteo geocoding gives its time zone), use the
+    phone's own zone, or just rename. Any of these turns automatic off.
+- The zone reaches the page without sudo: clockapp writes `~/clock/tz`, and `kiosk.sh` starts Chromium with
+  `TZ=<that>`. On a change clockapp stops Chromium, and kiosk.sh (now a loop) starts it again with the new zone.
+  The night-mode schedule follows, since it runs in the page.
+- The new kiosk.sh takes effect after one reboot.

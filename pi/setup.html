@@ -95,9 +95,14 @@ button.icon.on{color:var(--brass)}
 </div></details>
 
 <details id="dClock"><summary><b>Clock</b><span id="sClock">…</span></summary><div class="in">
-  <label>Home location (shown on the clock)</label>
+  <div class="row"><div class="grow">Automatic<div class="mute">place and time zone from the Wi-Fi network</div></div>
+    <label class="switch"><input id="cAuto" type="checkbox"><i></i></label></div>
+  <label>Pick a place (sets its time zone)</label>
+  <input id="cq" type="search" placeholder="Search: Tel Aviv, Cary…" autocomplete="off">
+  <div id="cRes"></div>
+  <label>Name shown on the clock</label>
   <input id="cHome" type="text">
-  <div class="msg">Time zone: <span id="cTz"></span> (the clock's own)</div>
+  <div class="msg">Time zone on the clock: <b id="cTz"></b><br><span id="cPh" class="mute"></span></div>
 </div></details>
 
 <details id="dLoc" open><summary><b>Marine locations</b><span id="sLoc">…</span></summary><div class="in">
@@ -126,7 +131,10 @@ function show(){const c=CFG,N=c.nightMode;
   if(document.activeElement!=$('nStart'))$('nStart').value=N.startTime;if(document.activeElement!=$('nEnd'))$('nEnd').value=N.endTime;
   if(document.activeElement!=$('nbRange'))$('nbRange').value=N.brightness;$('nbVal').textContent=N.brightness+'%';
   $('sClock').textContent=c.clock.home;if(document.activeElement!=$('cHome'))$('cHome').value=c.clock.home;
-  $('cTz').textContent=Intl.DateTimeFormat().resolvedOptions().timeZone+' on this phone; the clock uses its own';
+  const ph=Intl.DateTimeFormat().resolvedOptions().timeZone;$('cAuto').checked=c.clock.auto!==false;
+  $('cTz').textContent=c.clock.tz||'the clock’s own (not set yet)';
+  $('cPh').innerHTML=c.clock.tz!=ph?`This phone is on ${esc(ph)}. <a href="#" id="cUse">Use it</a>`:'';
+  if($('cUse'))$('cUse').onclick=e=>{e.preventDefault();save({clock:{auto:false,tz:ph}})};
   drawLocs();drawLights()}
 
 // ---- display, night, clock ----
@@ -135,7 +143,19 @@ $('nAuto').onchange=e=>save({nightMode:{automatic:e.target.checked}});
 $('nStart').onchange=e=>e.target.value&&save({nightMode:{startTime:e.target.value}});
 $('nEnd').onchange=e=>e.target.value&&save({nightMode:{endTime:e.target.value}});
 $('nbRange').oninput=e=>{$('nbVal').textContent=e.target.value+'%';later('nb',()=>save({nightMode:{brightness:+e.target.value}}),150)};
-$('cHome').oninput=e=>later('home',()=>e.target.value.trim()&&save({clock:{home:e.target.value.trim()}}),600);
+$('cHome').oninput=e=>later('home',()=>e.target.value.trim()&&save({clock:{home:e.target.value.trim(),auto:false}}),600);
+$('cAuto').onchange=e=>save({clock:{auto:e.target.checked}});
+// a place by name: Open-Meteo geocoding gives its time zone (no key)
+$('cq').oninput=e=>later('cq',()=>findPlace(e.target.value.trim()),400);
+async function findPlace(q){const box=$('cRes');if(q.length<2){box.innerHTML='';return}
+  try{const R=(await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=en`)).json()).results||[];
+    box.innerHTML=R.length?R.map((p,i)=>`<div class="res" data-i="${i}"><b>${esc(p.name)}</b>
+      <span class="mute">${esc([p.admin1,p.country].filter(Boolean).join(', '))} · ${esc(p.timezone||'')}</span></div>`).join(''):'<div class="mute">nothing found</div>';
+    box.onclick=ev=>{const d=ev.target.closest('.res');if(!d)return;const p=R[+d.dataset.i];
+      const US={'North Carolina':'NC','New York':'NY','California':'CA','Florida':'FL','Texas':'TX','Massachusetts':'MA','Washington':'WA'};
+      const home=p.country_code=='US'?`${p.name}, ${US[p.admin1]||p.admin1||'US'}`:`${p.name}, ${p.country||''}`.replace(/, $/,'');
+      save({clock:{auto:false,home,tz:p.timezone}});$('cq').value='';box.innerHTML=''}}
+  catch(e){box.innerHTML='<div class="mute">search needs the internet (not on the clock’s own hotspot)</div>'}}
 
 // ---- marine locations: order, default, rename, remove, add ----
 function setLocs(list,def){save({marine:{locations:list,default:def??CFG.marine.default}})}
