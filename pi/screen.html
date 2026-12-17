@@ -18,7 +18,7 @@ body{display:flex;align-items:center;justify-content:center}
 svg{width:800px;height:800px;display:block;font-family:Inter,"DejaVu Sans",sans-serif;-webkit-user-select:none;user-select:none}
 .t{fill:#ede4d3;font-weight:700}.l{fill:#d9cfbd;font-weight:500}.m{fill:#84999f;font-weight:500}.b{fill:#c5a16a}
 .pg{display:none}
-svg[data-p=clock] .p-clock,svg[data-p=forecast] .p-forecast,svg[data-p=list] .p-list,svg[data-p=setup] .p-setup,svg[data-p=night] .p-night,svg[data-p=settings] .p-settings,svg[data-p=wifi] .p-wifi,svg[data-p=display] .p-display,svg[data-p=nightset] .p-nightset,svg[data-p=picker] .p-picker,svg[data-p=lights] .p-lights,svg[data-p=lightset] .p-lightset{display:inline;animation:fade .3s ease}
+svg[data-p=clock] .p-clock,svg[data-p=forecast] .p-forecast,svg[data-p=list] .p-list,svg[data-p=setup] .p-setup,svg[data-p=night] .p-night,svg[data-p=settings] .p-settings,svg[data-p=wifi] .p-wifi,svg[data-p=display] .p-display,svg[data-p=nightset] .p-nightset,svg[data-p=picker] .p-picker,svg[data-p=lights] .p-lights,svg[data-p=lightset] .p-lightset,svg[data-p=updates] .p-updates{display:inline;animation:fade .3s ease}
 svg[data-p=night] .face{display:none}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 </style>
@@ -127,7 +127,7 @@ svg[data-p=night] .face{display:none}
   <g class="pg p-settings" text-anchor="middle">
     <path d="M196 98 l-11 11 l11 11" fill="none" stroke="#c5a16a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><text class="b" x="400" y="118" font-size="17" font-weight="700" letter-spacing="3">SETTINGS</text>
     <g id="sets"></g>
-    <text class="m" x="400" y="690" font-size="17">swipe right for the clock</text>
+    <text class="m" x="400" y="700" font-size="17">swipe right for the clock</text>
   </g>
 
   <!-- ===== wi-fi: what it is on; joining is on the phone ===== -->
@@ -181,6 +181,12 @@ svg[data-p=night] .face{display:none}
   <!-- ===== lights (swipe right on the clock): WiZ bulbs, or demo ones while none are saved ===== -->
   <g class="pg p-lights" text-anchor="middle"><g id="lt"></g></g>
   <!-- ===== settings > lights: the page on / off; bulbs are added on the phone ===== -->
+  <!-- ===== updates: from GitHub (update.py), by itself when the version says auto, or Update now ===== -->
+  <g class="pg p-updates" text-anchor="middle">
+    <path d="M196 98 l-11 11 l11 11" fill="none" stroke="#c5a16a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><text class="b" x="400" y="118" font-size="17" font-weight="700" letter-spacing="3">UPDATES</text>
+    <g id="upG"></g>
+  </g>
+
   <g class="pg p-lightset" text-anchor="middle">
     <path d="M196 98 l-11 11 l11 11" fill="none" stroke="#c5a16a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><text class="b" x="400" y="118" font-size="17" font-weight="700" letter-spacing="3">LIGHTS</text>
     <g id="lsG"></g>
@@ -384,15 +390,16 @@ function drawList(){const g=$('rows');g.innerHTML='';
 
 // ---------- settings ----------
 const hdr=(y)=>y<150;   // the back arrow / title band
-const SROWS=[['Wi-Fi','wifi'],['Display','display'],['Night mode','nightset'],['Lights','lightset'],['Setup','setup']];
+const SROWS=[['Wi-Fi','wifi'],['Display','display'],['Night mode','nightset'],['Lights','lightset'],['Updates','updates'],['Setup','setup']];
+const SY=160,SH=68,SG=84;   // the rows: six since Updates (2026-12-17)
 function row(g,y,label,h=72){el('rect',{x:175,y,width:450,height:h,rx:h/2,fill:'#1d2f37','fill-opacity':.75},g);
   el('text',{x:208,y:y+h/2+9,class:'l','font-size':26,'text-anchor':'start'},g,label)}
 function chev(g,y){el('path',{d:`M582 ${y-11} l10 11 l-10 11`,fill:'none',stroke:'#c5a16a','stroke-width':3.5,'stroke-linecap':'round','stroke-linejoin':'round'},g)}
 function drawSettings(){const g=$('sets');g.innerHTML='';const N=CFG.nightMode;
   const val=[WIFI.ssid||({connected:'connected',connecting:'connecting…',disconnected:'not connected',hotspot:'hotspot on'}[WIFI.state]||'--'),
-             CFG.display.brightness+'%',N.automatic?`${N.startTime}–${N.endTime}`:'Off',ltLabel(),'phone'];
-  SROWS.forEach(([n],i)=>{const y=170+i*92;row(g,y,n);
-    el('text',{x:566,y:y+44,class:'m','font-size':20,'text-anchor':'end'},g,val[i]);chev(g,y+36)})}
+             CFG.display.brightness+'%',N.automatic?`${N.startTime}–${N.endTime}`:'Off',ltLabel(),updLabel(),'phone'];
+  SROWS.forEach(([n],i)=>{const y=SY+i*SG;row(g,y,n,SH);
+    el('text',{x:566,y:y+SH/2+8,class:SROWS[i][1]=='updates'&&updNew()?'b':'m','font-size':20,'text-anchor':'end'},g,val[i]);chev(g,y+SH/2)})}
 function drawWifi(){const st={connected:'Connected',connecting:'Connecting…',disconnected:'Not connected',hotspot:'Setup hotspot on'}[WIFI.state]||'--';
   $('wSsid').textContent=WIFI.ssid||'No network';$('wState').textContent=st;
   $('wIp').textContent=WIFI.ip?'IP '+WIFI.ip:'';$('wSig').textContent=ok(WIFI.signal)?`signal ${WIFI.signal}%`:''}
@@ -559,6 +566,41 @@ function drawLightSet(){const g=$('lsG');g.innerHTML='';const L=CFG.lights||{},o
   el('text',{x:400,y:566,class:'l','font-size':22},g,'Add WiZ lights on your phone');
   el('text',{x:400,y:598,class:'m','font-size':17},g,'same Wi-Fi as the clock')}
 
+// ---------- updates (clockapp.py /update; update.py installs from GitHub) ----------
+let UPD={},upLook=false,upWait=0,upFrom=null;   // upWait: Update now tapped (wait for the result, then reload)
+const updNew=()=>!!(UPD.latest&&UPD.latest.sha&&UPD.latest.sha!=UPD.installed);
+function updLabel(){return UPD.busy?'updating…':updNew()?'New':UPD.latest?'up to date':'--'}
+const sh=s=>s?s.slice(0,7):'—';
+function agoT(t){if(!t)return'';const m=Math.round((Date.now()/1000-t)/60);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'}
+async function getUpd(check){try{UPD=await (await fetch('/update'+(check?'?check=1':''),{cache:'no-store'})).json()}catch(e){UPD.busy=!!upWait}
+  if(upWait){const S1=UPD.last||{};
+    if(UPD.installed&&UPD.installed!=upFrom)return location.reload();          // the new version: its own page
+    if(Date.now()-upWait<120e3&&!['failed','rolled back'].includes(S1.state))UPD.busy=true;else upWait=0}
+  upLook=false;const p=S.dataset.p;if(p=='updates')drawUpdates();else if(p=='settings')drawSettings()}
+async function updNow(){upWait=Date.now();upFrom=UPD.installed;UPD.busy=true;drawUpdates();try{await fetch('/update',{method:'POST'})}catch(e){}}
+function btn(g,y,label,strong){el('rect',{x:250,y,width:300,height:66,rx:33,fill:'#c5a16a','fill-opacity':strong?.25:.15,stroke:'#c5a16a','stroke-width':strong?2.5:2},g);
+  el('text',{x:400,y:y+42,'font-size':strong?26:23,'font-weight':600,fill:strong?'#ede4d3':'#c5a16a'},g,label)}
+function drawUpdates(){const g=$('upG');g.innerHTML='';const L=UPD.latest,S0=UPD.last||{},fail=['failed','rolled back'].includes(S0.state);
+  if(UPD.busy){el('text',{x:400,y:300,class:'t','font-size':44},g,'Updating…');
+    el('text',{x:400,y:350,class:'l','font-size':24},g,(L&&L.note)||'');
+    el('text',{x:400,y:430,class:'m','font-size':20},g,'the screen goes dark for a moment');return}
+  if(updNew()){el('text',{x:400,y:250,class:'t','font-size':44},g,'New version');
+    el('text',{x:400,y:300,class:'l','font-size':24},g,L.note||'');
+    el('text',{x:400,y:362,class:'m','font-size':20},g,'on the clock: '+sh(UPD.installed));
+    el('text',{x:400,y:394,class:'m','font-size':20},g,'new: '+sh(L.sha));
+    btn(g,470,'Update now',true);
+    el('text',{x:400,y:600,class:'m','font-size':18},g,L.auto?'it also installs by itself within the hour':'installs only with this button');
+    el('text',{x:400,y:630,class:'m','font-size':18},g,'if it fails, the old version comes back')}
+  else{el('circle',{cx:400,cy:230,r:34,fill:'none',stroke:'#c5a16a','stroke-width':4},g);
+    el('path',{d:'M384 231 l11 11 l21 -23',fill:'none',stroke:'#c5a16a','stroke-width':5,'stroke-linecap':'round','stroke-linejoin':'round'},g);
+    el('text',{x:400,y:330,class:'t','font-size':44},g,L?'Up to date':UPD.err?'Can’t reach GitHub':'Not checked yet');
+    el('text',{x:400,y:384,class:'m','font-size':20},g,sh(UPD.installed)+(L&&L.note?' · '+L.note:''));
+    el('text',{x:400,y:416,class:'m','font-size':20},g,upLook?'looking…':UPD.checked?'looked '+agoT(UPD.checked):'');
+    btn(g,480,upLook?'Looking…':'Look now',false)}
+  if(fail)el('text',{x:400,y:fail&&updNew()?680:620,'font-size':18,fill:'#d98b6a'},g,`last try ${sh(S0.sha)}: ${S0.state}`)}
+setInterval(()=>{if(S.dataset.p=='updates'&&(UPD.busy||upWait))getUpd()},3000);
+setTimeout(()=>getUpd(),4000);setInterval(()=>getUpd(),600e3);   // the Settings row's "New"
+
 // ---------- pages and touch ----------
 let lastIn=Date.now(),setupFrom='settings';
 function go(p){const from=S.dataset.p;S.dataset.p=p;lastIn=Date.now();
@@ -568,10 +610,11 @@ function go(p){const from=S.dataset.p;S.dataset.p=p;lastIn=Date.now();
   if(p=='setup'&&from!='setup')setupFrom=['list','wifi','settings','clock'].includes(from)?from:'settings';
   if(['settings','wifi','setup'].includes(p))getWifi();
   if(p=='lights'||p=='lightset')getLights();
+  if(p=='settings'||p=='updates')getUpd(p=='updates');
   blFor(p);redraw()}
 function redraw(){const p=S.dataset.p;
   ({clock:drawClock,forecast:drawForecast,list:drawList,settings:drawSettings,wifi:drawWifi,display:drawDisplay,
-    nightset:drawNightSet,picker:drawPicker,setup:drawSetup,lights:drawLights,lightset:drawLightSet}[p]||(()=>{}))()}
+    nightset:drawNightSet,picker:drawPicker,setup:drawSetup,lights:drawLights,lightset:drawLightSet,updates:drawUpdates}[p]||(()=>{}))()}
 setInterval(()=>{redraw();load(defId)},60e3);
 setInterval(()=>{const p=S.dataset.p;if(!['clock','night'].includes(p)&&!(p=='setup'&&WIFI.hotspot&&WIFI.hotspot.on)&&Date.now()-lastIn>60e3)go('clock')},1000);
 setInterval(pull,3000);
@@ -607,7 +650,9 @@ function tap(x,y){const p=S.dataset.p;
       if(i>=0&&i<LOCS.length&&(y-LY+scroll)%ROW<56){actId=LOCS[i].id;day=0;go('forecast')}}
     return}
   if(p=='settings'){if(hdr(y))return go('clock');
-    const i=Math.floor((y-170)/92);if(i>=0&&i<SROWS.length&&(y-170)%92<72&&x>175&&x<625)go(SROWS[i][1]);return}
+    const i=Math.floor((y-SY)/SG);if(i>=0&&i<SROWS.length&&(y-SY)%SG<SH&&x>175&&x<625)go(SROWS[i][1]);return}
+  if(p=='updates'){if(hdr(y))return go('settings');
+    if(y>465&&y<560&&x>245&&x<555){if(UPD.busy)return;if(updNew())return updNow();upLook=true;drawUpdates();getUpd(true)}return}
   if(p=='wifi'){if(hdr(y))return go('settings');if(y>485&&y<560&&x>245&&x<555)go('setup');return}
   if(p=='display'){if(hdr(y)&&x<300)return go('settings');
     if(near(x,y,320,545,46))setBright(CFG.display.brightness-5);if(near(x,y,480,545,46))setBright(CFG.display.brightness+5);return}
@@ -624,7 +669,7 @@ function tap(x,y){const p=S.dataset.p;
   if(p=='setup'){if(hdr(y)){if(WIFI.hotspot&&WIFI.hotspot.auto)autoDismissed=true;return go(setupFrom)}
     const H=WIFI.hotspot||{};if(H.starting||hsWait)return;
     if(y>580&&y<645&&x>280&&x<520){const on=!H.on;$('sBtnT').textContent=on?'starting…':'stopping…';hotspot(on)}return}}
-const BACKS={lightset:'settings',settings:'clock',wifi:'settings',display:'settings',nightset:'settings',setup:null,picker:'nightset'};
+const BACKS={updates:'settings',lightset:'settings',settings:'clock',wifi:'settings',display:'settings',nightset:'settings',setup:null,picker:'nightset'};
 function swipe(dx){const p=S.dataset.p;if(p=='clock'&&dx<0)return go('settings');
   if(p=='clock'&&dx>0&&CFG.lights.enabled!==false)return go('lights');   // the lights: off in Settings = no swipe
   if(p=='lights'&&dx<0)return go('clock');

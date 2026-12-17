@@ -450,6 +450,8 @@ def upd_status():
     except ValueError:
         st = {}
     busy = st.get("state") in ("downloading", "installing") and time.time() - st.get("at", 0) < 300
+    if not UPD["latest"] and st.get("state") == "installed" and st.get("sha") == update.read(update.VERSION):
+        UPD.update(latest={"sha": st["sha"], "auto": None, "note": st.get("note", "")}, checked=st.get("at", 0))
     return {"installed": update.read(update.VERSION), "latest": UPD["latest"], "checked": UPD["checked"],
             "err": UPD["err"], "last": st, "busy": busy}
 

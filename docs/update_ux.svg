@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 600" width="1320" height="600" font-family="Inter, 'Segoe UI', Arial, sans-serif">
+  <!-- Update on the clock itself (Amir 2026-12-17): a Settings row and an Updates page; the phone page keeps its copy -->
+  <defs>
+    <radialGradient id="sea" cx=".5" cy=".42" r=".6">
+      <stop offset="0" stop-color="#1a2c33"/><stop offset=".75" stop-color="#132229"/><stop offset="1" stop-color="#0b151a"/></radialGradient>
+    <clipPath id="face"><circle cx="400" cy="400" r="400"/></clipPath>
+    <g id="back"><path d="M196 98 l-11 11 l11 11" fill="none" stroke="#c5a16a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+    <g id="chev"><path d="M0 -11 l10 11 l-10 11" fill="none" stroke="#c5a16a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g>
+  </defs>
+  <rect width="1320" height="600" fill="#f4efe6"/>
+
+  <!-- 1: Settings with the new row -->
+  <g transform="translate(30,40) scale(.5)">
+    <g clip-path="url(#face)" text-anchor="middle">
+      <rect width="800" height="800" fill="url(#sea)"/>
+      <use href="#back"/><text x="400" y="118" font-size="17" font-weight="700" letter-spacing="3" fill="#c5a16a">SETTINGS</text>
+      <g font-size="26" font-weight="500">
+        <g><rect x="175" y="160" width="450" height="68" rx="34" fill="#1d2f37" fill-opacity=".75"/>
+          <text x="208" y="203" fill="#d9cfbd" text-anchor="start">Wi-Fi</text><text x="566" y="202" font-size="20" fill="#84999f" text-anchor="end">Atalya</text><use href="#chev" x="582" y="194"/></g>
+        <g><rect x="175" y="244" width="450" height="68" rx="34" fill="#1d2f37" fill-opacity=".75"/>
+          <text x="208" y="287" fill="#d9cfbd" text-anchor="start">Display</text><text x="566" y="286" font-size="20" fill="#84999f" text-anchor="end">75%</text><use href="#chev" x="582" y="278"/></g>
+        <g><rect x="175" y="328" width="450" height="68" rx="34" fill="#1d2f37" fill-opacity=".75"/>
+          <text x="208" y="371" fill="#d9cfbd" text-anchor="start">Night mode</text><text x="566" y="370" font-size="20" fill="#84999f" text-anchor="end">22:00–07:00</text><use href="#chev" x="582" y="362"/></g>
+        <g><rect x="175" y="412" width="450" height="68" rx="34" fill="#1d2f37" fill-opacity=".75"/>
+          <text x="208" y="455" fill="#d9cfbd" text-anchor="start">Lights</text><text x="566" y="454" font-size="20" fill="#84999f" text-anchor="end">Demo</text><use href="#chev" x="582" y="446"/></g>
+        <g><rect x="175" y="496" width="450" height="68" rx="34" fill="#1d2f37" fill-opacity=".75" stroke="#c5a16a" stroke-width="2.5"/>
+          <text x="208" y="539" fill="#d9cfbd" text-anchor="start">Updates</text>
+          <circle cx="438" cy="530" r="7" fill="#c5a16a"/><text x="566" y="538" font-size="20" fill="#c5a16a" text-anchor="end">New</text><use href="#chev" x="582" y="530"/></g>
+        <g><rect x="175" y="580" width="450" height="68" rx="34" fill="#1d2f37" fill-opacity=".75"/>
+          <text x="208" y="623" fill="#d9cfbd" text-anchor="start">Setup</text><text x="566" y="622" font-size="20" fill="#84999f" text-anchor="end">phone</text><use href="#chev" x="582" y="614"/></g>
+      </g>
+      <text x="400" y="700" font-size="17" fill="#84999f">swipe right for the clock</text>
+    </g>
+  </g>
+
+  <!-- 2: Updates, a new version waiting -->
+  <g transform="translate(460,40) scale(.5)">
+    <g clip-path="url(#face)" text-anchor="middle">
+      <rect width="800" height="800" fill="url(#sea)"/>
+      <use href="#back"/><text x="400" y="118" font-size="17" font-weight="700" letter-spacing="3" fill="#c5a16a">UPDATES</text>
+      <text x="400" y="250" font-size="44" font-weight="700" fill="#ede4d3">New version</text>
+      <text x="400" y="300" font-size="24" font-weight="500" fill="#d9cfbd">Lights fix</text>
+      <text x="400" y="362" font-size="20" font-weight="500" fill="#84999f">on the clock: 17 Dec · 2d296cd</text>
+      <text x="400" y="394" font-size="20" font-weight="500" fill="#84999f">new: 19 Dec · 8f3a1c4</text>
+      <rect x="250" y="470" width="300" height="70" rx="35" fill="#c5a16a" fill-opacity=".25" stroke="#c5a16a" stroke-width="2.5"/>
+      <text x="400" y="514" font-size="26" font-weight="600" fill="#ede4d3">Update now</text>
+      <text x="400" y="600" font-size="18" font-weight="500" fill="#84999f">it also installs by itself within the hour</text>
+      <text x="400" y="630" font-size="18" font-weight="500" fill="#84999f">if it fails, the old version comes back</text>
+    </g>
+  </g>
+
+  <!-- 3: Updates, up to date -->
+  <g transform="translate(890,40) scale(.5)">
+    <g clip-path="url(#face)" text-anchor="middle">
+      <rect width="800" height="800" fill="url(#sea)"/>
+      <use href="#back"/><text x="400" y="118" font-size="17" font-weight="700" letter-spacing="3" fill="#c5a16a">UPDATES</text>
+      <circle cx="400" cy="230" r="34" fill="none" stroke="#c5a16a" stroke-width="4"/>
+      <path d="M384 231 l11 11 l21 -23" fill="none" stroke="#c5a16a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="400" y="330" font-size="44" font-weight="700" fill="#ede4d3">Up to date</text>
+      <text x="400" y="384" font-size="20" font-weight="500" fill="#84999f">19 Dec · 8f3a1c4 · Lights fix</text>
+      <text x="400" y="416" font-size="20" font-weight="500" fill="#84999f">looked 12 min ago</text>
+      <rect x="250" y="490" width="300" height="62" rx="31" fill="#c5a16a" fill-opacity=".15" stroke="#c5a16a" stroke-width="2"/>
+      <text x="400" y="530" font-size="23" font-weight="600" fill="#c5a16a">Look now</text>
+    </g>
+  </g>
+
+  <g font-size="17" fill="#3d3a35" text-anchor="middle">
+    <text x="230" y="480" font-weight="700">1. Settings: a new row</text>
+    <text x="230" y="504">"New" in champagne when there is one</text>
+    <text x="660" y="480" font-weight="700">2. Tap it: a new version waiting</text>
+    <text x="660" y="504">one tap: the screen goes dark ~10 s, then back</text>
+    <text x="1090" y="480" font-weight="700">3. Nothing new</text>
+    <text x="1090" y="504">"Look now" asks GitHub at once</text>
+  </g>
+  <text x="660" y="560" font-size="16" fill="#6b665e" text-anchor="middle">The phone page keeps the same Updates section; no phone is needed for updating.</text>
+</svg>

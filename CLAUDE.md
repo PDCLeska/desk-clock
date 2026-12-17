@@ -50,5 +50,6 @@ the specs and tests; Claude writes, runs and verifies everything. Keep replies s
 
 **The clock updates itself from GitHub main** (2026-12-17, docs section 10): a push to main with `pi/update.json`
 "auto": true is installed on the clock within an hour, wherever it is. Push to main only what is ready.
+**Amir decides `auto` for each version** (2026-12-17): ask him "auto or not?" before every push to main.
 
 Start here: `docs/DOCUMENTATION.md` (status and open questions first).

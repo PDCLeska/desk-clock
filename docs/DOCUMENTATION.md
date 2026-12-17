@@ -420,7 +420,9 @@ skips strokes under 0.39, so the letters are drawn 0.03 bolder all round (`GROW`
 - `pi/update.py` + `pi/update.json`:
   - The clock looks at GitHub's main every hour (the first look 3 min after start).
   - If `update.json` says `"auto": true` and main has a newer commit, it installs it by itself.
-  - With `"auto": false`, only **Update now** on the phone page (Setup → Updates) installs it.
+  - With `"auto": false`, only **Update now** installs it: on the clock (Settings → Updates, "New" in
+    champagne when there is one) or on the phone page (Setup → Updates).
+  - Amir decides `auto` for each version (2026-12-17).
 - **How an update runs:**
   1. All the files listed in `update.json` are downloaded from that one commit.
   2. Each is checked: Python must compile, pages must be whole. One bad file and nothing is installed.
