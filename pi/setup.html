@@ -113,6 +113,13 @@ button.icon.on{color:var(--brass)}
   <div class="msg" id="lMsg"></div>
 </div></details>
 
+<details id="dUpd"><summary><b>Updates</b><span id="sUpd">…</span></summary><div class="in">
+  <div class="row"><div class="grow">On the clock<div class="mute" id="uHave"></div></div></div>
+  <div class="row"><div class="grow">On GitHub<div class="mute" id="uNew"></div></div></div>
+  <div style="display:flex;gap:10px;margin-top:12px"><button class="solid" id="uGo">Update now</button><button id="uChk">Look again</button></div>
+  <div class="msg" id="uMsg"></div>
+</div></details>
+
 <details class="soon"><summary><b>Google Calendar</b><span>Future</span></summary><div class="in"><p class="mute">Account and calendar sync: later.</p></div></details>
 
 <script>
@@ -254,7 +261,22 @@ $('dWifi').addEventListener('toggle',e=>{if(e.target.open)scan()});
 
 async function pull(){if(saving)return;try{const c=await (await fetch('/config',{cache:'no-store'})).json();
   if(JSON.stringify(c)!=JSON.stringify(CFG)){CFG=c;show()}}catch(e){}}
-pull();wifi();setInterval(pull,4000);setInterval(wifi,10000);
+// ---- updates: clockapp.py /update (update.py installs from GitHub; by itself when GitHub's update.json says auto) ----
+const short=s=>s?s.slice(0,7):'—',ago=t=>{if(!t)return'';const m=Math.round((Date.now()/1000-t)/60);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'};
+async function upd(check){try{const u=await (await fetch('/update'+(check?'?check=1':''))).json(),L=u.latest,S=u.last||{};
+  const newer=L&&L.sha!=u.installed;
+  $('sUpd').textContent=u.busy?'Updating…':newer?'New version':'Up to date';
+  $('uHave').textContent=short(u.installed)+(S.state=='installed'&&S.sha==u.installed?' · installed '+ago(S.at):'');
+  $('uNew').textContent=L?`${short(L.sha)}${L.note?' · '+L.note:''}${L.auto?' · installs by itself':''}`:(u.err?'can’t reach GitHub':'not checked yet');
+  $('uGo').disabled=u.busy||!newer;$('uGo').textContent=u.busy?'Updating…':'Update now';
+  const m=$('uMsg');m.className='msg'+(['failed','rolled back'].includes(S.state)?' bad':'');
+  m.textContent=u.busy?'Downloading and restarting: the clock goes dark for a moment.':
+    S.state?`Last: ${S.state} ${short(S.sha)} ${ago(S.at)}${S.msg?': '+S.msg:''}`:''}catch(e){}}
+$('uGo').onclick=async()=>{$('uGo').disabled=true;await fetch('/update',{method:'POST'});setTimeout(()=>upd(),800)};
+$('uChk').onclick=()=>{$('uNew').textContent='looking…';upd(true)};
+$('dUpd').addEventListener('toggle',e=>e.target.open&&upd(true));
+
+pull();wifi();upd();setInterval(pull,4000);setInterval(wifi,10000);setInterval(()=>upd(),5000);
 </script>
 </body>
 </html>

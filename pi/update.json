@@ -1,0 +1,5 @@
+{
+ "auto": true,
+ "note": "Updates from GitHub, place and time zone by the network",
+ "files": ["clockapp.py", "lights.py", "update.py", "screen.html", "setup.html", "kiosk.sh", "restart.sh"]
+}

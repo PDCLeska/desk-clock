@@ -12,6 +12,7 @@ Serves the round screen's page, the phone setup page and the shared settings on 
   /lights/find     GET: WiZ bulbs on the network;  POST /lights/set {id, on | dim}, /lights/alloff, /lights/blink {ip}
   Place: config clock {home, auto, tz}: automatic by the network's public address, or picked on the phone; the tz
                    goes to Chromium through the file ./tz (kiosk.sh)
+  /update          GET: installed / newest on GitHub / last update (?check: look now); POST: install now (update.py)
   /state           a small JSON heartbeat: kiosk.sh waits for it at boot
 Both the round page and the phone use the same config.json, so a change on one shows on the other.
 Wi-Fi passwords are never in config.json: NetworkManager keeps them.
@@ -31,6 +32,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import lights
+import update
 
 PORT = int(os.environ.get("PORT", 8080))   # 8080 on the Pi; PORT=... to test elsewhere
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -438,6 +440,51 @@ def place_watch():
         time.sleep(15)
 
 
+# ---- updates from GitHub (update.py; Amir 2026-12-17): the Update button, or by itself when update.json says auto ----
+UPD = {"latest": None, "checked": 0, "err": ""}
+
+
+def upd_status():
+    try:
+        st = json.loads(update.read(update.STATE, "{}"))
+    except ValueError:
+        st = {}
+    busy = st.get("state") in ("downloading", "installing") and time.time() - st.get("at", 0) < 300
+    return {"installed": update.read(update.VERSION), "latest": UPD["latest"], "checked": UPD["checked"],
+            "err": UPD["err"], "last": st, "busy": busy}
+
+
+def upd_start():
+    if upd_status()["busy"]:
+        return False
+    update.state(state="downloading", msg="starting")
+    with open(os.path.join(HERE, "update.log"), "a") as log:
+        subprocess.Popen([sys.executable, "-u", os.path.join(HERE, "update.py"), "install"], cwd=HERE,
+                         stdout=log, stderr=log, stdin=subprocess.DEVNULL, start_new_session=True)
+    return True
+
+
+def upd_check():
+    try:
+        c = update.check()
+        UPD.update(latest={k: c[k] for k in ("sha", "auto", "note")}, checked=int(time.time()), err="")
+        return c
+    except (OSError, ValueError, KeyError) as e:
+        UPD.update(checked=int(time.time()), err=str(e)[:120])
+        return None
+
+
+def update_watch():
+    """Every hour (first 3 min after start): a newer commit with auto on is installed by itself."""
+    time.sleep(180)
+    while True:
+        c = upd_check()
+        if c and c["auto"] and c["sha"] not in (c["installed"], c["bad"]):
+            print(f"update {c['sha'][:7]} by itself: {c['note']}", flush=True)
+            upd_start()
+        time.sleep(3600)
+
+
 JOINED = {"ssid": None, "at": 0}       # the last network joined: the clock shows "Connected" for a moment
 FAILED = {"ssid": None, "at": 0}       # the last that failed: "Could not join"
 JOINING = {"ssid": None}               # joining now: the clock shows "Connecting" and takes no taps
@@ -578,6 +625,10 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/lights/find":
             have = {l["mac"]: l["name"] for l in CFG["lights"]["list"]}
             self.reply([{**b, "name": have.get(b["mac"])} for b in lights.discover()])
+        elif path == "/update":
+            if "check" in self.query():
+                upd_check()
+            self.reply(upd_status())
         elif path == "/state":
             self.reply({"ok": True, "up": round(time.time() - START)})
         elif path == "/join":
@@ -609,6 +660,8 @@ class Handler(BaseHTTPRequestHandler):
                 PLACE["again"] = True                # switched on: look it up now
             if c.get("tz"):
                 set_tz(c["tz"])
+        elif path == "/update":
+            self.reply({"started": upd_start()})
         elif path == "/backlight":
             q = self.query()
             if q.get("off"):                     # the night clock's power button: off until a tap
@@ -710,7 +763,7 @@ class Portal(Handler):
     """Port 80: the phone's "is there internet?" check (any address, since on the hotspot every name points here)
     gets the Wi-Fi page, so it opens by itself when the phone joins. Needs seaclock-portal.sh once (sudo).
     On the hotspot that page is the plain form (/join): phones' sign-in windows may not run the setup page's script."""
-    KNOWN = set(FILES) | {"/config", "/wifi", "/wifi/scan", "/state", "/join", "/lights", "/lights/find"}
+    KNOWN = set(FILES) | {"/config", "/wifi", "/wifi/scan", "/state", "/join", "/lights", "/lights/find", "/update"}
 
     def do_GET(self):
         if self.path.split("?")[0] in self.KNOWN:
@@ -741,6 +794,8 @@ if __name__ == "__main__":
     if os.path.exists("/sys/class/net"):
         threading.Thread(target=boot_check, daemon=True).start()
         threading.Thread(target=place_watch, daemon=True).start()
+    if PORT == 8080 or os.environ.get("CLOCK_UPDATE_TEST"):
+        threading.Thread(target=update_watch, daemon=True).start()
     srv = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
     print(f"desk clock page on :{PORT}", flush=True)
     srv.serve_forever()

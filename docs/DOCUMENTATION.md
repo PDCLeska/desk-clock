@@ -415,3 +415,21 @@ skips strokes under 0.39, so the letters are drawn 0.03 bolder all round (`GROW`
   `TZ=<that>`. On a change clockapp stops Chromium, and kiosk.sh (now a loop) starts it again with the new zone.
   The night-mode schedule follows, since it runs in the page.
 - The new kiosk.sh takes effect after one reboot.
+
+## 10. Updates from GitHub (Amir, 2026-12-17: fixes reach his sister's clock without her)
+- `pi/update.py` + `pi/update.json`:
+  - The clock looks at GitHub's main every hour (the first look 3 min after start).
+  - If `update.json` says `"auto": true` and main has a newer commit, it installs it by itself.
+  - With `"auto": false`, only **Update now** on the phone page (Setup → Updates) installs it.
+- **How an update runs:**
+  1. All the files listed in `update.json` are downloaded from that one commit.
+  2. Each is checked: Python must compile, pages must be whole. One bad file and nothing is installed.
+  3. The old files go to `~/clock/.prev/`, the new ones in, and the page server restarts.
+  4. If the new server doesn't answer within a minute, the old files go back and that commit is marked bad
+     (`update.bad`): it is never tried again by itself.
+  5. Then Chromium restarts; kiosk.sh starts it again. A changed kiosk.sh takes effect only at the next reboot.
+- **On the clock:** `version` (the installed commit), `update.state` (shown on the phone), `update.log`.
+- **So: a push to main with auto true reaches the clock within an hour.** To keep a change off the clock, push it
+  with `"auto": false`, or keep it on a branch.
+- Tested on the PC with a pretend GitHub: a good update, a cut file (refused), and a server that dies at start
+  (rolled back by itself).

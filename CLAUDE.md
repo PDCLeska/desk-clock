@@ -48,4 +48,7 @@ the specs and tests; Claude writes, runs and verifies everything. Keep replies s
 - Carvera Air (300 x 200), Essential bit set: Spiral 'O' Single Flute 3.175 x 25 (wood), Chamfering Bit 90 deg,
   Two Flute Ball Nose 3.175 x 22. Bambu P1S (256 x 256).
 
+**The clock updates itself from GitHub main** (2026-12-17, docs section 10): a push to main with `pi/update.json`
+"auto": true is installed on the clock within an hour, wherever it is. Push to main only what is ready.
+
 Start here: `docs/DOCUMENTATION.md` (status and open questions first).
