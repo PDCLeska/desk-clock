@@ -1,6 +1,6 @@
 {
- "auto": true,
- "note": "Updates on the clock (Settings), place and time zone by the network",
+ "auto": false,
+ "note": "Water temperature bigger and brighter",
  "files": [
   "clockapp.py",
   "lights.py",
