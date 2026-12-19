@@ -1,6 +1,6 @@
 {
  "auto": false,
- "note": "Water temperature bigger and brighter",
+ "note": "Week forecast (a column per day; tap a day for its hours), the small lines bigger",
  "files": [
   "clockapp.py",
   "lights.py",

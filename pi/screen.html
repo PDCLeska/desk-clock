@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
 <!-- Sea Clock screen (Amir's spec rev 2.0, 2026-12-01). Round 800 x 800, warm nautical colours.
-     Pages: clock (home) | forecast (tap below the wave) | locations (tap the place on the forecast)
+     Pages: clock (home) | week (tap below the wave) | forecast: one day's hours (tap a day) | locations (tap the place)
             goodnight (tap above the wave) | settings (swipe left): wi-fi, display, night mode, setup (QR to the phone page).
      Settings live on the Pi (clockapp.py /config, the same as the phone page's); served elsewhere, the defaults.
      Data: Open-Meteo marine + forecast, no key, every 15 min; the last good one kept per place (offline: shown, marked old).
      All times in the clock's own zone (the Pi's); daylight from the sea's sunrise / sunset.
-     Test: ?page=forecast|list|night|settings|wifi|display|nightset|picker|setup  &day=1  -->
+     Test: ?page=week|forecast|list|night|settings|wifi|display|nightset|picker|setup  &day=1  -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=800,height=800">
 <title>Desk clock</title>
@@ -18,7 +18,7 @@ body{display:flex;align-items:center;justify-content:center}
 svg{width:800px;height:800px;display:block;font-family:Inter,"DejaVu Sans",sans-serif;-webkit-user-select:none;user-select:none}
 .t{fill:#ede4d3;font-weight:700}.l{fill:#d9cfbd;font-weight:500}.m{fill:#84999f;font-weight:500}.b{fill:#c5a16a}
 .pg{display:none}
-svg[data-p=clock] .p-clock,svg[data-p=forecast] .p-forecast,svg[data-p=list] .p-list,svg[data-p=setup] .p-setup,svg[data-p=night] .p-night,svg[data-p=settings] .p-settings,svg[data-p=wifi] .p-wifi,svg[data-p=display] .p-display,svg[data-p=nightset] .p-nightset,svg[data-p=picker] .p-picker,svg[data-p=lights] .p-lights,svg[data-p=lightset] .p-lightset,svg[data-p=updates] .p-updates{display:inline;animation:fade .3s ease}
+svg[data-p=clock] .p-clock,svg[data-p=week] .p-week,svg[data-p=forecast] .p-forecast,svg[data-p=list] .p-list,svg[data-p=setup] .p-setup,svg[data-p=night] .p-night,svg[data-p=settings] .p-settings,svg[data-p=wifi] .p-wifi,svg[data-p=display] .p-display,svg[data-p=nightset] .p-nightset,svg[data-p=picker] .p-picker,svg[data-p=lights] .p-lights,svg[data-p=lightset] .p-lightset,svg[data-p=updates] .p-updates{display:inline;animation:fade .3s ease}
 svg[data-p=night] .face{display:none}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 </style>
@@ -87,10 +87,19 @@ svg[data-p=night] .face{display:none}
     <text x="263" y="645" class="t" font-size="42"><tspan id="cW">--</tspan><tspan font-size="22" dx="5">kt</tspan></text>
     <text x="401" y="645" class="t" font-size="42"><tspan id="cH">--</tspan><tspan font-size="22" dx="5">m</tspan></text>
     <text x="540" y="645" class="t" font-size="42"><tspan id="cA">--</tspan><tspan font-size="26" dx="1">°</tspan></text>
-    <use id="cWa" href="#arr" x="0" y="666" width="16" height="19"/><text id="cWd" class="m" x="0" y="682" font-size="20" text-anchor="start">--</text>
-    <use id="cHa" href="#arr" x="0" y="666" width="16" height="19"/><text id="cHd" class="m" x="0" y="682" font-size="20" text-anchor="start">--</text>
-    <text id="cS" class="l" x="540" y="688" font-size="27">water --°</text>
+    <use id="cWa" href="#arr" x="0" y="666" width="19" height="23"/><text id="cWd" class="l" x="0" y="687" font-size="25" text-anchor="start">--</text>
+    <use id="cHa" href="#arr" x="0" y="666" width="19" height="23"/><text id="cHd" class="l" x="0" y="687" font-size="25" text-anchor="start">--</text>
+    <text id="cS" class="l" x="540" y="687" font-size="25">water --°</text>
     <text id="stale" class="m" x="400" y="720" font-size="17" opacity=".8"></text>
+  </g>
+
+  <!-- ===== week: a column per day (Amir's sister, 2026-12-19, as GoSurf's 7 days); a tap on a day opens its hours ===== -->
+  <g class="pg p-week" text-anchor="middle">
+    <text class="b" x="400" y="74" font-size="20" font-weight="700" letter-spacing="4">MARINE FORECAST</text>
+    <use id="wPin" href="#i-pin" x="0" y="96" width="20" height="27"/>
+    <text id="wName" class="t" x="400" y="122" font-size="32" font-weight="600" text-anchor="start">--</text>
+    <g id="wk"></g>
+    <text class="m" x="400" y="690" font-size="21">tap a day for its hours</text>
   </g>
 
   <!-- ===== forecast ===== -->
@@ -289,17 +298,17 @@ setInterval(()=>load(defId,true),15*60e3);
 for(let s=0;s<60;s++){const big=s%5==0,[x1,y1]=pt(s*6,big?362:378),[x2,y2]=pt(s*6,392);
   el('line',{x1,y1,x2,y2,stroke:big?'#ede4d3':'#84999f','stroke-width':big?4:1.5},$('ticks'))}
 function pair(a,tx,cx,deg,txt){   // [arrow][text] centred on cx; the arrow points where it goes
-  $(tx).textContent=txt;const w=$(tx).getComputedTextLength(),x0=cx-(w+22)/2;
+  $(tx).textContent=txt;const w=$(tx).getComputedTextLength(),x0=cx-(w+25)/2;
   $(a).setAttribute('display',ok(deg)?'':'none');
-  $(a).setAttribute('x',x0);$(a).setAttribute('transform',ok(deg)?`rotate(${deg+180} ${x0+8} 675)`:'');
-  $(tx).setAttribute('x',ok(deg)?x0+22:cx-w/2)}
+  $(a).setAttribute('x',x0);$(a).setAttribute('transform',ok(deg)?`rotate(${deg+180} ${x0+9.5} 677.5)`:'');
+  $(tx).setAttribute('x',ok(deg)?x0+25:cx-w/2)}
 function centre(icon,tx,iw){const w=$(tx).getComputedTextLength(),x0=400-(w+iw+10)/2;$(icon).setAttribute('x',x0);$(tx).setAttribute('x',x0+iw+10)}
 function drawClock(){
   const now=Date.now()/1000,f=at(defId,now),L=loc(defId);
   $('seaName').textContent=L.n;$('dayIcon').setAttribute('href',isDay(defId,now)?'#i-sun':'#i-moon');centre('dayIcon','seaName',26);
   $('cW').textContent=num(f.ws,0);$('cH').textContent=num(f.wh,1);$('cA').textContent=num(f.air,0);
   pair('cWa','cWd',263,f.wdir,ok(f.wdir)?cmp(f.wdir):'--');
-  pair('cHa','cHd',401,f.wd,(ok(f.wd)?cmp(f.wd):'--')+(ok(f.wp)?` · ${num(f.wp,0)} s`:''));
+  pair('cHa','cHd',401,f.wd,(ok(f.wd)?cmp(f.wd):'--')+(ok(f.wp)?` ${num(f.wp,0)}s`:''));
   $('cS').textContent=`water ${num(f.sst,0)}°`;
   const c=FC[defId],age=c?(Date.now()-c.at)/3600e3:null;
   $('stale').textContent=!c?'no sea data yet':age>1.5?`sea data ${Math.round(age)} h old`:'';
@@ -376,6 +385,42 @@ function drawForecast(){
   el('tspan',{class:'m'},tx,'Air ');el('tspan',{class:'t'},tx,air.length?`${Math.round(Math.min(...air))}–${Math.round(Math.max(...air))}°`:'--');
   el('tspan',{class:'m',dx:28},tx,'Water ');el('tspan',{class:'t'},tx,sst.length?`${Math.round(sst.reduce((a,b)=>a+b)/sst.length)}°`:'--');
 }
+
+// ---------- week: per day the strongest wind and highest waves of the daytime (06–20; today: from now), air min–max ----------
+const WX=k=>X0+XW*(k+.5)/DAYS;
+function dayMax(t0,t1,key,dirKey){let best=null;for(let t=t0;t<t1;t+=3600){const o=at(actId,t);
+  if(ok(o[key])&&(!best||o[key]>best[0]))best=[o[key],o[dirKey]]}return best}
+function drawWeek(){
+  const L=loc(actId),c=FC[actId],g=$('wk');
+  $('wName').textContent=L.n;centre('wPin','wName',20);
+  g.innerHTML='';
+  if(!c){el('text',{x:400,y:400,class:'m','font-size':22},g,'no forecast yet');return}
+  const now=Date.now()/1000,D=[];
+  for(let k=0;k<DAYS;k++){const[d0,d1]=dayBounds(k);let a=d0+6*3600,b=d0+20*3600;
+    if(k==0){a=Math.max(a,Math.floor(now/3600)*3600);if(a>=b)b=d1}
+    const air=[];for(let t=d0;t<d1;t+=3600){const v=at(actId,t).air;if(ok(v))air.push(v)}
+    D.push({d0,w:dayMax(a,b,'ws','wdir'),h:dayMax(a,b,'wh','wd'),air})}
+  el('rect',{x:WX(0)-45,y:170,width:90,height:470,rx:20,fill:'#243942','fill-opacity':.8},g);
+  for(let k=1;k<DAYS;k++){const x=X0+XW*k/DAYS;el('line',{x1:x,y1:180,x2:x,y2:630,stroke:'#2c444d','stroke-width':2},g)}
+  el('text',{x:400,y:290,fill:'#c5a16a','font-size':17,'font-weight':700,'letter-spacing':3,opacity:.8},g,'WIND · KT');
+  el('text',{x:400,y:420,fill:'#83a6b1','font-size':17,'font-weight':700,'letter-spacing':3,opacity:.8},g,'WAVES · M');
+  // the waves: one curve through the days (the same scale as the day page, at least 2 m)
+  const all=Object.values(c.h),hMax=Math.max(2,Math.ceil(Math.max(...all.map(o=>ok(o.wh)?o.wh:0)))),
+        yv=v=>575-110*Math.min(v,hMax)/hMax,P=D.map((d,k)=>d.h?[WX(k),yv(d.h[0])]:null).filter(Boolean);
+  if(P.length){let dd=`M${P[0][0]-46} ${P[0][1]} L${P[0][0]} ${P[0][1]}`;
+    for(let i=1;i<P.length;i++){const[x0,y0]=P[i-1],[x1,y1]=P[i],m=(x1-x0)/2;dd+=` C${x0+m} ${y0} ${x1-m} ${y1} ${x1} ${y1}`}
+    const e=P[P.length-1];dd+=` L${e[0]+46} ${e[1]}`;
+    el('path',{d:dd+` L${e[0]+46} 600 L${P[0][0]-46} 600 Z`,fill:'#3b6f82','fill-opacity':.55},g);
+    el('path',{d:dd,fill:'none',stroke:'#83a6b1','stroke-width':3},g)}
+  const fD2=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'numeric'}),fW=new Intl.DateTimeFormat('en-GB',{weekday:'short'});
+  D.forEach((d,k)=>{const x=WX(k),dt=new Date(d.d0*1000);
+    el('text',{x,y:210,'font-size':26,'font-weight':700,fill:k==0?'#c5a16a':'#ede4d3'},g,k==0?'Today':fW.format(dt));
+    el('text',{x,y:236,class:'m','font-size':18},g,fD2.format(dt));
+    if(d.w){if(ok(d.w[1]))el('use',{href:'#arr',x:x-13,y:306,width:26,height:31,transform:`rotate(${d.w[1]+180} ${x} 322)`},g);
+      el('text',{x,y:374,fill:'#c5a16a','font-size':32,'font-weight':700},g,num(d.w[0],0))}
+    if(d.h){const y=yv(d.h[0]);el('circle',{cx:x,cy:y,r:6,fill:'#0f1d23',stroke:'#ede4d3','stroke-width':3},g);
+      el('text',{x,y:y-16,class:'t','font-size':26},g,num(d.h[0],1))}
+    if(d.air.length)el('text',{x,y:628,class:'t','font-size':21,'font-weight':600},g,`${Math.round(Math.min(...d.air))}–${Math.round(Math.max(...d.air))}°`)})}
 
 // ---------- locations ----------
 let scroll=0;
@@ -605,6 +650,7 @@ setTimeout(()=>getUpd(),4000);setInterval(()=>getUpd(),600e3);   // the Settings
 let lastIn=Date.now(),setupFrom='settings';
 function go(p){const from=S.dataset.p;S.dataset.p=p;lastIn=Date.now();
   if(p=='clock'){actId=defId;day=0;scroll=0}
+  if(p=='week'){load(actId);drawWeek()}
   if(p=='forecast'){load(actId);drawForecast()}
   if(p=='list')drawList();
   if(p=='setup'&&from!='setup')setupFrom=['list','wifi','settings','clock'].includes(from)?from:'settings';
@@ -613,7 +659,7 @@ function go(p){const from=S.dataset.p;S.dataset.p=p;lastIn=Date.now();
   if(p=='settings'||p=='updates')getUpd(p=='updates');
   blFor(p);redraw()}
 function redraw(){const p=S.dataset.p;
-  ({clock:drawClock,forecast:drawForecast,list:drawList,settings:drawSettings,wifi:drawWifi,display:drawDisplay,
+  ({clock:drawClock,week:drawWeek,forecast:drawForecast,list:drawList,settings:drawSettings,wifi:drawWifi,display:drawDisplay,
     nightset:drawNightSet,picker:drawPicker,setup:drawSetup,lights:drawLights,lightset:drawLightSet,updates:drawUpdates}[p]||(()=>{}))()}
 setInterval(()=>{redraw();load(defId)},60e3);
 setInterval(()=>{const p=S.dataset.p;if(!['clock','night'].includes(p)&&!(p=='setup'&&WIFI.hotspot&&WIFI.hotspot.on)&&Date.now()-lastIn>60e3)go('clock')},1000);
@@ -634,7 +680,7 @@ setInterval(()=>{const d=new Date(),m=d.getHours()*60+d.getMinutes(),N=CFG.night
 
 const near=(x,y,cx,cy,r)=>Math.hypot(x-cx,y-cy)<r;
 function tap(x,y){const p=S.dataset.p;
-  if(p=='clock')return go(y<448?'night':'forecast');
+  if(p=='clock')return go(y<448?'night':'week');
   if(p=='night'){if(dark){dark=false;return bl('mode=night')}     // a tap in the dark: the dim night clock again
     if(near(x,y,400,640,80)){dark=true;return bl('off=1')}
     return go('clock')}
@@ -642,12 +688,16 @@ function tap(x,y){const p=S.dataset.p;
     if(y>84&&y<130&&x>180&&x<620)return go('list');           // the place (moved up: Amir's layout)
     if(y>130&&y<186&&x>190&&x<330&&day>0){day--;return drawForecast()}
     if(y>130&&y<186&&x>470&&x<610&&day<DAYS-1){day++;return drawForecast()}
+    return go('week')}                                          // anywhere else: back to the week
+  if(p=='week'){
+    if(y>84&&y<136&&x>180&&x<620)return go('list');
+    if(y>164&&y<646&&x>X0&&x<X0+XW){day=Math.floor((x-X0)/(XW/DAYS));return go('forecast')}
     return go('clock')}
   if(p=='list'){
-    if(y<150)return go('forecast');
+    if(y<150)return go('week');
     if(y>660&&y<726&&x>250&&x<550)return go('setup');
     if(x>175&&x<625&&y>=150&&y<652){const i=Math.floor((y-LY+scroll)/ROW);
-      if(i>=0&&i<LOCS.length&&(y-LY+scroll)%ROW<56){actId=LOCS[i].id;day=0;go('forecast')}}
+      if(i>=0&&i<LOCS.length&&(y-LY+scroll)%ROW<56){actId=LOCS[i].id;day=0;go('week')}}
     return}
   if(p=='settings'){if(hdr(y))return go('clock');
     const i=Math.floor((y-SY)/SG);if(i>=0&&i<SROWS.length&&(y-SY)%SG<SH&&x>175&&x<625)go(SROWS[i][1]);return}
@@ -669,7 +719,7 @@ function tap(x,y){const p=S.dataset.p;
   if(p=='setup'){if(hdr(y)){if(WIFI.hotspot&&WIFI.hotspot.auto)autoDismissed=true;return go(setupFrom)}
     const H=WIFI.hotspot||{};if(H.starting||hsWait)return;
     if(y>580&&y<645&&x>280&&x<520){const on=!H.on;$('sBtnT').textContent=on?'starting…':'stopping…';hotspot(on)}return}}
-const BACKS={updates:'settings',lightset:'settings',settings:'clock',wifi:'settings',display:'settings',nightset:'settings',setup:null,picker:'nightset'};
+const BACKS={week:'clock',forecast:'week',list:'week',updates:'settings',lightset:'settings',settings:'clock',wifi:'settings',display:'settings',nightset:'settings',setup:null,picker:'nightset'};
 function swipe(dx){const p=S.dataset.p;if(p=='clock'&&dx<0)return go('settings');
   if(p=='clock'&&dx>0&&CFG.lights.enabled!==false)return go('lights');   // the lights: off in Settings = no swipe
   if(p=='lights'&&dx<0)return go('clock');
